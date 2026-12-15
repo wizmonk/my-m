@@ -167,15 +167,6 @@ html[data-style="c"] .collage .deco{background:rgba(250,246,238,.94);box-shadow:
 .collage .minimi svg{display:block;width:100%;height:100%}
 .collage .minimi img.sticker{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom}
 .collage .minimi .svgfallback{width:100%;height:100%}
-/* 미니미 스티커 개별 다운로드 (스타일·발행 탭) */
-.minidl{margin-top:18px;border-top:1px solid #ddd2bd;padding-top:14px}
-.minidl h3{margin:0 0 4px;font-family:var(--serif);font-size:18px}
-.minidl .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}
-.minidl a{display:block;text-decoration:none;color:var(--ink);background:repeating-conic-gradient(#f3ead9 0 25%,#fffdf7 0 50%) 0 0/14px 14px;border:1.5px solid #ddd2bd;border-radius:10px;padding:6px 2px 4px;text-align:center}
-.minidl a:hover{border-color:var(--accent)}
-.minidl a img{width:100%;height:74px;object-fit:contain;object-position:center bottom}
-.minidl a span{display:block;font-size:10.5px;font-weight:800;margin-top:3px}
-.minidl a small{display:block;font-size:10px;color:var(--muted)}
 html[data-style="c"] .collage .minimi{width:clamp(66px,17%,100px)}
 /* A 보그형: 비대칭 에디토리얼 — 메인은 좌측 크게, 보조는 우하단 계단식, 각진 모서리 */
 html[data-style="a"] .collage{background:#e9e0cf}
@@ -308,11 +299,6 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
    <button class="btn sub" id="photoShuffleBtn2">🖼️ 사진 순서 셔플</button>
    <button class="btn sub" id="shuffleBtn2">🔀 랜덤 레이아웃 다시 뽑기</button>
    <div class="combo" id="comboLabel">조합 1번</div>
-   <div class="minidl">
-    <h3>미니미 스티커 다운로드</h3>
-    <p>빨간 가디건 5종·회색 스웨터 5종, 투명 배경 PNG예요. 눌러서 개별 다운로드하세요. 화보 페이지 하단 빈 모서리에도 랜덤으로 배치돼요.</p>
-    <div class="grid" id="miniDlGrid"></div>
-   </div>
    <button class="btn" id="pdfBtn2" disabled>📕 PDF 저장 = 발행</button>
    <p>아이디 입력과 본인 계정 확인을 마치면 발행할 수 있어요. PDF로 출력한 것이 하나의 발행이고, 새로 만들면 다음 호가 돼요.</p>
   </section>
@@ -366,18 +352,12 @@ let pinned=new Set(), pages=[]; // {kind,label,template,photo}
 const TEMPLATES={cover:["band","band2","side"],toc:["toc","quote","split"],
  pic:["full","lr","rl"],ad:["classic","minimal"],back:["qr","quote"]};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-/* 미니미 스티커 10종: 생성 그리드에서 분리한 투명 PNG (assets/mini/) */
+/* 미니미 스티커 20종: 생성 그리드에서 분리한 외부 흰 테두리 투명 PNG (assets/mini/).
+   빨간 가디건 10종과 회색 스웨터 10종을 섞어서 랜덤 표출한다(모두 같은 미니미). */
 const MINI_STICKERS=[
- ...[1,2,3,4,5].map(i=>({file:`red-${i}.png`,label:`빨간 가디건 ${i}`})),
- ...[1,2,3,4,5].map(i=>({file:`gray-${i}.png`,label:`회색 스웨터 ${i}`}))];
+ ...Array.from({length:10},(_,i)=>({file:`red-${i+1}.png`,label:`빨간 가디건 ${i+1}`})),
+ ...Array.from({length:10},(_,i)=>({file:`gray-${i+1}.png`,label:`회색 스웨터 ${i+1}`}))];
 const miniStickerSrc=f=>"assets/mini/"+f;
-(function renderMiniDownloads(){
- const grid=document.querySelector("#miniDlGrid");if(!grid)return;
- grid.innerHTML=MINI_STICKERS.map(m=>
-  `<a href="${miniStickerSrc(m.file)}" download="${m.file}" title="${m.label} PNG 다운로드">`+
-  `<img src="${miniStickerSrc(m.file)}" alt="${m.label} 미니미" loading="lazy">`+
-  `<span>${m.label}</span><small>⬇ PNG</small></a>`).join("");
-})();
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),3400)}
 function instaId(){return $("#instaId").value.trim().replace(/^@/,"")}
 function displayId(){return instaId()||"your_id"}
@@ -934,7 +914,7 @@ function minimiHtml(pg,mood,seed,side){
  const caption=pg.group?pg.group.caption:"";
  const pose=minimiPose(caption,mood,pal);
  const rot=Math.round(rngOf(seed+99)()*4-2);
- // 생성 미니미 스티커 10종 중 하나를 시드 기반으로 랜덤 배치(셔플하면 바뀐다).
+ // 생성 미니미 스티커 20종(빨간·회색 섞음, 흰 테두리) 중 하나를 시드 기반으로 랜덤 배치(셔플하면 바뀐다).
  // 스티커를 못 불러오면 기존 SVG 미니미로 대체한다.
  const sticker=MINI_STICKERS[Math.floor(rngOf(seed+1234)()*MINI_STICKERS.length)];
  return `<div class="minimi ${side}" data-minimi-key="${key}" data-mood="${esc(mood)}" data-seed="${seed}" data-pose="${pose}"
