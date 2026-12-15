@@ -147,6 +147,12 @@ html[data-style="b"] .band .mast{letter-spacing:-.02em}
 /* 풀샷 보장: 메인 사진 1장은 언제나 지면 전체에 잘리지 않고(contain) 표시된다 */
 .collage .layer.main{box-shadow:none;border:0!important;border-radius:0!important;background:transparent}
 .collage .layer.main img{object-fit:contain;object-position:center top}
+/* 사진 축소(100% 미만): 원본 전체(contain)를 줄여 보여 주고, 남는 공간은
+   같은 사진을 흐리게 확대한 배경으로 채워 페이지·프레임에 빈틈이 없게 한다. */
+.ph img.photobg,.collage .layer img.photobg{position:absolute;inset:0;width:100%;height:100%;
+ object-fit:cover;object-position:center;filter:blur(18px) saturate(1.05) brightness(.92);
+ transform:scale(1.12);pointer-events:none}
+.ph img.photofg,.collage .layer img.photofg{position:relative;z-index:1}
 /* 빈공간 채움: 분위기 맞춤 생성 이미지 타일 + 이모지 장식 +
    선택 사진 인물의 특징으로 만든 미니미 소품(하단 빈 모서리에만, 얼굴 보호) */
 .collage{background-size:cover;background-position:center}
@@ -386,7 +392,7 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 
   <section class="tabpane" id="pane-photo">
    <h2>사진 조정</h2>
-   <p>페이지를 고르면 그 페이지 사진만 열려요. 확대와 가로·세로 이동으로 보여 줄 위치를 조정해요. 보조 사진은 원본 전체를 기준으로 조정돼요.</p>
+   <p>페이지를 고르면 그 페이지 사진만 열려요. 크기와 가로·세로 이동으로 보여 줄 위치를 조정해요. 100% 아래로 줄이면 원본 전체가 보이도록 축소되고, 남는 공간은 같은 사진의 흐린 배경으로 채워져요. 보조 사진도 원본 전체를 기준으로 축소·확대돼요.</p>
    <div id="photoEditor"><p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p></div>
    <button class="btn sub" id="photoResetBtn">사진 조정 모두 초기화</button>
   </section>
@@ -483,7 +489,7 @@ let copyBlockSeq=0;
 let copyOpenPage=0; // 문구 작성에서 펼쳐 둔 페이지(한 번에 한 장만)
 let miniOpenPage=0; // 미니미 탭에서 펼쳐 둔 페이지(한 번에 한 장만)
 let photoOpenPage=0; // 사진 조정 탭에서 펼쳐 둔 페이지(한 번에 한 장만)
-let photoEdits={};  // 페이지별 사진 확대·이동 {페이지번호:{main:{zoom,x,y},aux1:{zoom,x,y,size,frameX,frameY},frame2:{size,frameX,frameY}}}
+let photoEdits={};  // 페이지별 사진 크기·이동 {페이지번호:{main:{zoom,x,y},aux1:{zoom,x,y,size,frameX,frameY},frame2:{size,frameX,frameY}}}
 let userMinis={};   // 페이지별 직접 고른 미니미 {페이지번호:[{id,sticker,x,y,size}]}
 let userMiniSeq=0;
 let autoMiniOff={}; // 페이지별 자동 미니미 끄기 {페이지번호:true}
@@ -606,13 +612,16 @@ function pageCopy(pg,i){
  if(pg.kind==="back")
   return mergeCopy({title:"다음 호에서 다시 만나요.",body:"새로 만들면 새로운 발행이에요.",tags:"",full:""},i);
  return pgCaption(pg,i)}
-/* 사진 확대·이동: zoom은 확대율(%), x·y는 가로·세로 이동 위치(%)다.
-   메인 사진은 틀을 채우는 기존 크롭을 유지하되 object-position으로 원본에서
-   보여 줄 위치를 옮기고, 확대 중심도 같은 위치를 쓴다. 기본 세로 이동은
-   얼굴이 주로 있는 위쪽(y 25%)이다.
+/* 사진 크기·이동: zoom은 크기(%), x·y는 가로·세로 이동 위치(%)다.
+   메인 사진은 100% 이상에서 틀을 채우는 기존 크롭을 유지하되 object-position으로
+   원본에서 보여 줄 위치를 옮기고, 확대 중심도 같은 위치를 쓴다. 기본 세로 이동은
+   얼굴이 주로 있는 위쪽(y 25%)이다. 100% 미만으로 줄이면 object-fit:contain으로
+   원본 전체가 페이지 안에 들어오도록 축소하고, 남는 공간은 같은 사진을 흐리게
+   확대한 배경(photobg)으로 채운다.
    보조 사진은 object-fit:contain으로 원본 전체를 먼저 틀 안에 넣은 뒤
-   translate+scale로 이동·확대한다. 그래서 잘린 상태가 아니라 원본 전체를
-   기준으로 조정되며, 확대 100%에서도 이동 슬라이더가 바로 반응한다.
+   translate+scale로 이동·축소·확대한다. 그래서 잘린 상태가 아니라 원본 전체를
+   기준으로 조정되며, 크기 100%에서도 이동 슬라이더가 바로 반응한다. 100% 미만
+   축소 때도 흐린 배경으로 프레임 빈 공간을 채운다.
    화면·전체 보기·PDF가 모두 같은 빌더와 인라인 스타일을 써서 보이는 대로 출력된다. */
 function photoEdit(i,key,create){
  const defY=key&&key.startsWith("aux")?50:25;
@@ -623,12 +632,19 @@ function photoEdit(i,key,create){
  return (photoEdits[i]&&photoEdits[i][key])||{zoom:100,x:50,y:defY,size:100}}
 function photoImgHtml(i,key,src){
  const e=photoEdit(i,key);
- const zoom=Math.min(260,Math.max(100,+e.zoom||100));
+ const isAux=!!(key&&key.startsWith("aux"));
+ // 메인·보조 모두 50%까지 축소 가능(메인 최대 260%, 보조 최대 240%)
+ const zoom=Math.min(isAux?240:260,Math.max(50,+e.zoom||100));
  const x=Math.min(100,Math.max(0,e.x===undefined?50:+e.x));
- const y=Math.min(100,Math.max(0,e.y===undefined?(key&&key.startsWith("aux")?50:25):+e.y));
- if(key&&key.startsWith("aux")){
+ const y=Math.min(100,Math.max(0,e.y===undefined?(isAux?50:25):+e.y));
+ // 축소 시 빈 공간 채움: 같은 사진을 흐리게 확대한 배경을 뒤에 깐다
+ const bg=zoom<100?`<img class="photobg" src="${esc(src)}" alt="" aria-hidden="true">`:"";
+ if(isAux){
   const dx=((x-50)*0.8).toFixed(2),dy=((y-50)*0.8).toFixed(2);
-  return `<img src="${esc(src)}" alt="" style="object-fit:contain;object-position:center;transform:translate(${dx}%,${dy}%) scale(${(zoom/100).toFixed(3)});transform-origin:center">`}
+  return bg+`<img class="${zoom<100?"photofg":""}" src="${esc(src)}" alt="" style="object-fit:contain;object-position:center;transform:translate(${dx}%,${dy}%) scale(${(zoom/100).toFixed(3)});transform-origin:center">`}
+ if(zoom<100)
+  // 원본 전체가 페이지 안에 들어오도록 contain으로 축소(잘리지 않음)
+  return bg+`<img class="photofg" src="${esc(src)}" alt="" style="object-fit:contain;object-position:${x}% ${y}%;transform:scale(${(zoom/100).toFixed(3)});transform-origin:${x}% ${y}%">`;
  return `<img src="${esc(src)}" alt="" style="object-position:${x}% ${y}%;transform:scale(${(zoom/100).toFixed(3)});transform-origin:${x}% ${y}%">`}
 /* 보조 프레임(보조 사진·생성 타일) 위치: frameX·frameY는 콜라주 기준 왼쪽·위쪽 %.
    지정이 없으면 레이어 기본 자리(하단 모서리)를 쓴다. 드래그와 슬라이더가 같은
@@ -1504,7 +1520,7 @@ function pageTilesHtml(openPage,kind){
    const title=(copyEdits[i]&&copyEdits[i].title!==undefined)?copyEdits[i].title:base.title;
    sub=`<span class="ttl" data-copy-tile-title="${i}">${esc(title||"제목 없음")}</span>`;
   }else if(kind==="mini")sub=`<span class="ttl">미니미 ${(userMinis[i]||[]).length}개 넣음</span>`;
-  else sub=`<span class="ttl">메인 사진 ${photoEdit(i,"main").zoom||100}% 확대</span>`;
+  else sub=`<span class="ttl">메인 사진 ${photoEdit(i,"main").zoom||100}% 크기</span>`;
   return `<button type="button" class="copytile${on?" on":""}" data-${kind}-tile="${i}" aria-pressed="${on}" aria-label="${i+1}페이지 ${esc(pg.label)} ${kind==="copy"?"문구 편집":kind==="mini"?"미니미 넣기":"사진 조정"}, 이 페이지 보기">
    <span class="no">${String(i+1).padStart(2,"0")}</span><span class="lab">${esc(pg.label)}</span>
    ${sub}
@@ -1529,7 +1545,7 @@ function renderPhotoEditor(){
     <div class="blockhead"><b>${label}</b>
      <button type="button" class="blockdel" data-photo-reset="${i}:${key}">초기화</button></div>
     <div class="sliders">
-     ${L.filler?"":slider("확대","zoom",e.zoom||100,100,240,key)}
+     ${L.filler?"":slider("크기","zoom",e.zoom||100,50,240,key)}
      ${L.filler?"":slider("가로 이동","x",e.x===undefined?50:e.x,0,100,key)}
      ${L.filler?"":slider("세로 이동","y",e.y===undefined?50:e.y,0,100,key)}
      ${slider("틀 크기","size",e.size||100,60,150,key)}
@@ -1543,11 +1559,11 @@ function renderPhotoEditor(){
    <div class="blockhead"><b>메인 사진</b>
     <button type="button" class="blockdel" data-photo-reset="${i}:main">초기화</button></div>
    <div class="sliders">
-    ${slider("확대","zoom",main.zoom||100,100,260,"main")}
+    ${slider("크기","zoom",main.zoom||100,50,260,"main")}
     ${slider("가로 이동","x",main.x===undefined?50:main.x,0,100,"main")}
     ${slider("세로 이동","y",main.y===undefined?25:main.y,0,100,"main")}
    </div>
-   <p class="facewarn">메인 사진은 가로·세로 이동으로 보여 줄 위치를 옮겨요. 세로 이동을 너무 아래로 내리면 얼굴이 위로 밀려 잘릴 수 있어요. 보조 사진은 원본 전체가 틀 안에 들어간 상태에서 이동·확대돼요.</p>
+   <p class="facewarn">메인 사진 크기를 100% 아래로 줄이면 원본 전체가 페이지 안에 들어오고, 남는 공간은 같은 사진의 흐린 배경으로 채워져요. 가로·세로 이동으로 보여 줄 위치를 옮길 수 있어요. 세로 이동을 너무 아래로 내리면 얼굴이 위로 밀려 잘릴 수 있어요. 보조 사진도 원본 전체가 틀 안에 들어간 상태에서 이동·축소·확대돼요.</p>
    ${auxHtml}
    ${pg.kind==="pic"&&!auxLayers.length?`<p style="font-size:12.5px;color:var(--muted);margin-top:10px">이 페이지에는 보조 사진·프레임이 없어요. 레이아웃을 셔플하면 생길 수 있어요.</p>`:""}
   </div>`;
@@ -1874,7 +1890,7 @@ function bindStickerManager(){
  renderStickerManager()}
 $("#photoResetBtn").addEventListener("click",()=>{
  photoEdits={};renderPhotoEditor();render();
- toast("사진 확대와 이동을 모두 초기화했어요")});
+ toast("사진 크기와 이동을 모두 초기화했어요")});
 $("#copyResetBtn").addEventListener("click",()=>{
  copyEdits={};copyBlocks={};renderCopyEditor();render();
  toast("입력한 문구와 글을 모두 지웠어요")});
