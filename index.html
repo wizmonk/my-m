@@ -293,10 +293,10 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 .bgrow .bgop input[type=range]{flex:1}
 /* 지면에서 직접 드래그 이동(터치 포함): 현재 페이지의 직접 넣은 미니미·글만.
    전체 보기와 PDF 캡처 단계에서는 드래그 대상이 아니다. */
-.mag:not(.all) .page.on [data-drag],.mag:not(.all) .page.on [data-auto-mini]{pointer-events:auto;cursor:grab;touch-action:none;
+.mag:not(.all) .page.on [data-drag],.mag:not(.all) .page.on [data-auto-mini],.mag:not(.all) .page.on [data-frame-drag]{pointer-events:auto;cursor:grab;touch-action:none;
  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.mag:not(.all) .page.on [data-drag] img,.mag:not(.all) .page.on [data-auto-mini] img{-webkit-user-drag:none;pointer-events:none}
-.mag:not(.all) .page.on [data-drag].dragging,.mag:not(.all) .page.on [data-auto-mini].dragging{cursor:grabbing;outline:2px dashed var(--accent);outline-offset:3px}
+.mag:not(.all) .page.on [data-drag] img,.mag:not(.all) .page.on [data-auto-mini] img,.mag:not(.all) .page.on [data-frame-drag] img{-webkit-user-drag:none;pointer-events:none}
+.mag:not(.all) .page.on [data-drag].dragging,.mag:not(.all) .page.on [data-auto-mini].dragging,.mag:not(.all) .page.on [data-frame-drag].dragging{cursor:grabbing;outline:2px dashed var(--accent);outline-offset:3px}
 .cover-tags{margin-top:6px}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 20px;border-radius:999px;display:none;z-index:60;font-size:14px;max-width:92vw;text-align:center}
 .toast.on{display:block}
@@ -483,7 +483,7 @@ let copyBlockSeq=0;
 let copyOpenPage=0; // 문구 작성에서 펼쳐 둔 페이지(한 번에 한 장만)
 let miniOpenPage=0; // 미니미 탭에서 펼쳐 둔 페이지(한 번에 한 장만)
 let photoOpenPage=0; // 사진 조정 탭에서 펼쳐 둔 페이지(한 번에 한 장만)
-let photoEdits={};  // 페이지별 사진 확대·이동 {페이지번호:{main:{zoom,x,y},aux1:{zoom,x,y,size}}}
+let photoEdits={};  // 페이지별 사진 확대·이동 {페이지번호:{main:{zoom,x,y},aux1:{zoom,x,y,size,frameX,frameY},frame2:{size,frameX,frameY}}}
 let userMinis={};   // 페이지별 직접 고른 미니미 {페이지번호:[{id,sticker,x,y,size}]}
 let userMiniSeq=0;
 let autoMiniOff={}; // 페이지별 자동 미니미 끄기 {페이지번호:true}
@@ -630,6 +630,29 @@ function photoImgHtml(i,key,src){
   const dx=((x-50)*0.8).toFixed(2),dy=((y-50)*0.8).toFixed(2);
   return `<img src="${esc(src)}" alt="" style="object-fit:contain;object-position:center;transform:translate(${dx}%,${dy}%) scale(${(zoom/100).toFixed(3)});transform-origin:center">`}
  return `<img src="${esc(src)}" alt="" style="object-position:${x}% ${y}%;transform:scale(${(zoom/100).toFixed(3)});transform-origin:${x}% ${y}%">`}
+/* 보조 프레임(보조 사진·생성 타일) 위치: frameX·frameY는 콜라주 기준 왼쪽·위쪽 %.
+   지정이 없으면 레이어 기본 자리(하단 모서리)를 쓴다. 드래그와 슬라이더가 같은
+   값을 공유하고, 화면·전체 보기·PDF가 같은 collageHtml을 써서 보이는 대로 출력된다.
+   얼굴 보호: 프레임 위쪽은 콜라주 높이의 38% 아래로만 옮길 수 있게 제한한다. */
+const FRAME_TOP_MIN=38;
+function auxFrameGeom(i,key,L){
+ const e=photoEdit(i,key);
+ const size=Math.min(150,Math.max(60,+e.size||100));
+ const w=L.w*size/100,h=L.h*size/100;
+ const maxX=Math.max(0,98-w),maxY=Math.max(0,98-h);
+ const minY=Math.min(FRAME_TOP_MIN,maxY);
+ const defX=Math.min(L.x,maxX),defY=Math.min(Math.max(L.y,minY),Math.max(minY,maxY));
+ const x=e.frameX===undefined?defX:Math.min(maxX,Math.max(0,+e.frameX));
+ const y=e.frameY===undefined?defY:Math.min(Math.max(minY,maxY),Math.max(minY,+e.frameY));
+ return {size,w,h,x,y,maxX,minY,maxY:Math.max(minY,maxY)}}
+function clampFrameEdit(i,key,e){
+ const pg=pages[i];if(!pg||!pg.layers)return e;
+ const li=+String(key).replace(/^(aux|frame)/,"");
+ const L=pg.layers[li];if(!L)return e;
+ const g=auxFrameGeom(i,key,L);
+ if(e.frameX!==undefined)e.frameX=Math.round(g.x);
+ if(e.frameY!==undefined)e.frameY=Math.round(g.y);
+ return e}
 /* 사진 위 글 블록 HTML: 화면 렌더와 PDF 캡처가 같은 함수를 써서 보이는 대로 출력된다 */
 function overlayHtml(pg,i){const blocks=copyBlocks[i]||[];
  const movedAuto=autoMiniOff[i]?"":(autoMovedMinis[i]||[]).map(m=>{
@@ -1306,16 +1329,16 @@ function collageHtml(pg,i){
  const mood=pg.layers.mood||moodOf(pg.group?pg.group.caption:"");
  const seed=pg.layers.seed||12345;
  const items=pg.layers.map((L,li)=>{
-  if(L.filler)return `<div class="layer filler" style="left:${L.x}%;top:${L.y}%;width:${L.w}%;height:${L.h}%;transform:rotate(${L.r}deg);z-index:${li+1}"><img class="fillerimg" src="${generatedFillerSrc(L.mood||mood,L.seed||seed+li)}" alt=""></div>`;
+  if(L.filler){
+   const key="frame"+li,g=auxFrameGeom(i,key,L);
+   return `<div class="layer filler" data-frame-drag="${i}:${key}" data-frame-x="${g.x}" data-frame-y="${g.y}" data-frame-w="${g.w}" data-frame-h="${g.h}" title="드래그해 프레임 이동" style="left:${g.x}%;top:${g.y}%;width:${g.w}%;height:${g.h}%;transform:rotate(${L.r}deg);z-index:${li+1}"><img class="fillerimg" src="${generatedFillerSrc(L.mood||mood,L.seed||seed+li)}" alt=""></div>`}
   const p=layerPhoto(pg,L);
   const key=L.main?"main":"aux"+li;
-  const e=photoEdit(i,key);
-  // 보조 사진은 틀 크기(size)도 조정할 수 있다. 왼쪽·위쪽 기준이라 위로 커져
-  // 메인 사진 얼굴을 더 가리지 않고, 지면 밖으로 나간 부분은 잘린다.
-  const size=L.main?100:Math.min(150,Math.max(60,+e.size||100));
-  const w=L.w*size/100,h=L.h*size/100;
-  const x=Math.min(L.x,Math.max(0,98-w)),y=Math.min(L.y,Math.max(0,98-h));
-  return `<div class="layer${L.main?" main":""}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%;transform:rotate(${L.r}deg);z-index:${li+1}">${photoImgHtml(i,key,p.src)}</div>`;
+  if(L.main)return `<div class="layer main" style="left:0%;top:0%;width:100%;height:100%;transform:rotate(${L.r}deg);z-index:${li+1}">${photoImgHtml(i,key,p.src)}</div>`;
+  // 보조 사진 프레임: 틀 크기(size)와 프레임 위치(frameX·frameY)를 조정할 수 있다.
+  // 지면에서 직접 드래그해도 옮길 수 있고, 얼굴 영역(상단)으로는 올라가지 않는다.
+  const g=auxFrameGeom(i,key,L);
+  return `<div class="layer" data-frame-drag="${i}:${key}" data-frame-x="${g.x}" data-frame-y="${g.y}" data-frame-w="${g.w}" data-frame-h="${g.h}" title="드래그해 프레임 이동" style="left:${g.x}%;top:${g.y}%;width:${g.w}%;height:${g.h}%;transform:rotate(${L.r}deg);z-index:${li+1}">${photoImgHtml(i,key,p.src)}</div>`;
  }).join("");
  // 미니미 소품: 화보마다 하단 빈 공간에 1개 이상, 가능하면 작은 두 번째까지
  // (모두 하단 띠에만 배치해 얼굴 영역 침범 금지). 스티커는 셔플 덱에서 뽑아 둔 것.
@@ -1496,19 +1519,24 @@ function renderPhotoEditor(){
      <label>${label}<input type="range" min="${min}" max="${max}" step="1" value="${value}" data-photo-slider="${i}:${key}:${field}"><span>${value}%</span></label>`;
  const main=photoEdit(i,"main");
  const auxLayers=pg.kind==="pic"?(pg.layers||[]).map((L,li)=>({L,li}))
-  .filter(x=>!x.L.main&&!x.L.filler):[];
- const auxHtml=auxLayers.map(({li},k)=>{
-  const key="aux"+li,e=photoEdit(i,key);
+  .filter(x=>!x.L.main):[];
+ let auxPhotoNo=0,auxFrameNo=0;
+ const auxHtml=auxLayers.map(({L,li})=>{
+  const key=(L.filler?"frame":"aux")+li,e=photoEdit(i,key),g=auxFrameGeom(i,key,L);
+  const label=L.filler?`보조 프레임 ${++auxFrameNo}`:`보조 사진 ${++auxPhotoNo}`;
   return `
    <div class="textblock">
-    <div class="blockhead"><b>보조 사진 ${k+1}</b>
+    <div class="blockhead"><b>${label}</b>
      <button type="button" class="blockdel" data-photo-reset="${i}:${key}">초기화</button></div>
     <div class="sliders">
-     ${slider("확대","zoom",e.zoom||100,100,240,key)}
-     ${slider("가로 이동","x",e.x===undefined?50:e.x,0,100,key)}
-     ${slider("세로 이동","y",e.y===undefined?50:e.y,0,100,key)}
+     ${L.filler?"":slider("확대","zoom",e.zoom||100,100,240,key)}
+     ${L.filler?"":slider("가로 이동","x",e.x===undefined?50:e.x,0,100,key)}
+     ${L.filler?"":slider("세로 이동","y",e.y===undefined?50:e.y,0,100,key)}
      ${slider("틀 크기","size",e.size||100,60,150,key)}
+     ${slider("프레임 가로","frameX",Math.round(g.x),0,Math.max(1,Math.round(g.maxX)),key)}
+     ${slider("프레임 세로","frameY",Math.round(g.y),Math.round(g.minY),Math.max(Math.round(g.minY)+1,Math.round(g.maxY)),key)}
     </div>
+    <p class="facewarn">지면의 프레임을 직접 드래그해도 옮길 수 있어요. 얼굴을 가리지 않게 상단으로는 올라가지 않아요.</p>
    </div>`}).join("");
  const cardHtml=`<div class="copycard">
    <div class="copyhead"><b>${String(i+1).padStart(2,"0")} · ${esc(pg.label)}</b><span>사진 조정 중</span></div>
@@ -1521,14 +1549,15 @@ function renderPhotoEditor(){
    </div>
    <p class="facewarn">메인 사진은 가로·세로 이동으로 보여 줄 위치를 옮겨요. 세로 이동을 너무 아래로 내리면 얼굴이 위로 밀려 잘릴 수 있어요. 보조 사진은 원본 전체가 틀 안에 들어간 상태에서 이동·확대돼요.</p>
    ${auxHtml}
-   ${pg.kind==="pic"&&!auxLayers.length?`<p style="font-size:12.5px;color:var(--muted);margin-top:10px">이 페이지에는 보조 사진이 없어요. 레이아웃을 셔플하면 생길 수 있어요.</p>`:""}
+   ${pg.kind==="pic"&&!auxLayers.length?`<p style="font-size:12.5px;color:var(--muted);margin-top:10px">이 페이지에는 보조 사진·프레임이 없어요. 레이아웃을 셔플하면 생길 수 있어요.</p>`:""}
   </div>`;
  box.innerHTML=pageTilesHtml(photoOpenPage,"photo")+cardHtml;
  box.querySelectorAll("[data-photo-slider]").forEach(el=>el.addEventListener("input",()=>{
   const [pi,key,field]=el.dataset.photoSlider.split(":");
   const e=photoEdit(+pi,key,true);
   e[field]=+el.value;
-  el.parentElement.querySelector("span").textContent=el.value+"%";
+  if(field==="frameX"||field==="frameY"||field==="size")clampFrameEdit(+pi,key,e);
+  el.parentElement.querySelector("span").textContent=(field==="frameX"||field==="frameY"?e[field]:el.value)+"%";
   render()}));
  box.querySelectorAll("[data-photo-reset]").forEach(btn=>btn.addEventListener("click",()=>{
   const [pi,key]=btn.dataset.photoReset.split(":");
@@ -1857,6 +1886,12 @@ $("#miniResetBtn").addEventListener("click",()=>{
    끝나면 render()로 확정하며, PDF도 같은 x·y를 써서 보이는 대로 출력된다. */
 let dragState=null,suppressSwipeUntil=0;
 function syncDragSliders(kind,i,id,obj){
+ if(kind==="frame"){
+  [["frameX",obj.frameX],["frameY",obj.frameY]].forEach(([field,v])=>{
+   const el=document.querySelector(`[data-photo-slider="${i}:${id}:${field}"]`);
+   if(el){el.value=v;
+    const sp=el.parentElement.querySelector("span");if(sp)sp.textContent=v+"%"}});
+  return}
  const pairs=kind==="mini"?[["data-mini-x",obj.x],["data-mini-y",obj.y]]
   :kind==="autom"?[["data-autom-x",obj.x],["data-autom-y",obj.y]]
   :[["data-block-x",obj.x],["data-block-y",obj.y]];
@@ -1866,12 +1901,20 @@ function syncDragSliders(kind,i,id,obj){
    const sp=el.parentElement.querySelector("span");if(sp)sp.textContent=v+"%"}})}
 $("#mag").addEventListener("pointerdown",e=>{
  if(showAll||e.button>0)return;
- const el=e.target.closest("[data-drag],[data-auto-mini]");if(!el)return;
+ const el=e.target.closest("[data-drag],[data-auto-mini],[data-frame-drag]");if(!el)return;
  const pageEl=el.closest(".page");
  if(!pageEl||!pageEl.classList.contains("on"))return;
  const rect=pageEl.getBoundingClientRect();
- let kind,i,id,obj,parentRect=null,materialized=true,sticker=null;
- if(el.dataset.autoMini){ // 이미 생성된 자동 미니미: 실제 이동이 시작될 때 고정본으로 전환
+ let kind,i,id,obj,parentRect=null,materialized=true,sticker=null,frameW=0,frameH=0;
+ if(el.dataset.frameDrag){ // 보조 사진·보조 프레임: 콜라주 기준 %로 이동
+  const parts=el.dataset.frameDrag.split(":");
+  kind="frame";i=+parts[0];id=parts[1];
+  obj=photoEdit(i,id,true);
+  if(obj.frameX===undefined)obj.frameX=Math.round(+el.dataset.frameX||0);
+  if(obj.frameY===undefined)obj.frameY=Math.round(+el.dataset.frameY||FRAME_TOP_MIN);
+  frameW=+el.dataset.frameW||0;frameH=+el.dataset.frameH||0;
+  parentRect=el.parentElement.getBoundingClientRect();
+ }else if(el.dataset.autoMini){ // 이미 생성된 자동 미니미: 실제 이동이 시작될 때 고정본으로 전환
   const parts=el.dataset.autoMini.split(":");
   kind="autom";i=+parts[0];id=+parts[1];sticker=parts[2];
   const er=el.getBoundingClientRect();
@@ -1889,17 +1932,31 @@ $("#mag").addEventListener("pointerdown",e=>{
    :(copyBlocks[i]||[]).find(x=>x.id===id);
   if(!obj)return;
  }
- dragState={kind,i,id,obj,el,rect,parentRect,materialized,sticker,moved:false,
+ dragState={kind,i,id,obj,el,rect,parentRect,materialized,sticker,frameW,frameH,moved:false,
   startX:e.clientX,startY:e.clientY,
-  dx:obj.x-(e.clientX-rect.left)/rect.width*100,
-  dy:obj.y-(e.clientY-rect.top)/rect.height*100};
- if(kind==="mini"||kind==="autom")miniOpenPage=i;else copyOpenPage=i;
+  dx:kind==="frame"?obj.frameX-(e.clientX-parentRect.left)/parentRect.width*100
+   :obj.x-(e.clientX-rect.left)/rect.width*100,
+  dy:kind==="frame"?obj.frameY-(e.clientY-parentRect.top)/parentRect.height*100
+   :obj.y-(e.clientY-rect.top)/rect.height*100};
+ if(kind==="mini"||kind==="autom")miniOpenPage=i;
+ else if(kind==="frame")photoOpenPage=i;else copyOpenPage=i;
  el.classList.add("dragging");
  try{el.setPointerCapture(e.pointerId)}catch(err){}
  e.preventDefault()});
 $("#mag").addEventListener("pointermove",e=>{
  if(!dragState)return;
  const {kind,i,id,obj,el,rect}=dragState;
+ if(kind==="frame"){
+  const pr=dragState.parentRect;
+  const maxX=Math.max(0,98-dragState.frameW),maxY=Math.max(0,98-dragState.frameH);
+  const minY=Math.min(FRAME_TOP_MIN,maxY);
+  const nx=Math.min(maxX,Math.max(0,Math.round((e.clientX-pr.left)/pr.width*100+dragState.dx)));
+  const ny=Math.min(Math.max(minY,maxY),Math.max(minY,Math.round((e.clientY-pr.top)/pr.height*100+dragState.dy)));
+  if(nx===obj.frameX&&ny===obj.frameY&&dragState.moved)return;
+  obj.frameX=nx;obj.frameY=ny;dragState.moved=true;
+  el.style.left=nx+"%";el.style.top=ny+"%";
+  syncDragSliders(kind,i,id,obj);
+  e.preventDefault();return}
  const lim=(kind==="mini"||kind==="autom")?{x:[5,95],y:[8,95]}:{x:[8,92],y:[6,94]};
  const clamp=(v,[lo,hi])=>Math.min(hi,Math.max(lo,Math.round(v)));
  const nx=clamp((e.clientX-rect.left)/rect.width*100+dragState.dx,lim.x);
@@ -1933,6 +1990,7 @@ function endDrag(){
  if(!moved)return; // 클릭만으로는 자동 미니미를 고정하지 않는다
  suppressSwipeUntil=Date.now()+450; // 드래그 후 스와이프로 페이지가 넘어가지 않게
  if(kind==="autom")renderMiniEditor(); // 고정된 자동 미니미 슬라이더(위치·크기) 표시
+ if(kind==="frame")renderPhotoEditor(); // 프레임 위치 슬라이더 표시 확정
  render()}
 $("#mag").addEventListener("pointerup",endDrag);
 $("#mag").addEventListener("pointercancel",endDrag);
