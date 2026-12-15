@@ -168,6 +168,11 @@ html[data-style="c"] .collage .deco{background:rgba(250,246,238,.94);box-shadow:
 .minimi.center{left:50%;bottom:1.5%}
 .minimi.small{z-index:10;bottom:1.5%;width:clamp(54px,15%,88px)}
 .minimi.ad{bottom:1.2%;width:17%}
+/* 직접 고른 미니미: 페이지 기준 중심 좌표(left/top %) + 너비 %로 배치.
+   화면과 PDF가 같은 overlayHtml을 쓰므로 보이는 대로 출력된다.
+   크기 최대 20% = 디자인 640px 기준 128px, PDF 캡처 2배에서도 256px로
+   스티커 원본 너비(최소 253px)와 비슷해 해상도가 크게 깨지지 않는다. */
+.minimi.user{bottom:auto;z-index:11;transform:translate(-50%,-50%)}
 .minimi.ad.small{bottom:1.2%;width:14.5%}
 .minimi svg{display:block;width:100%;height:100%}
 .minimi img.sticker{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom}
@@ -245,6 +250,18 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 .sliders label{display:grid;grid-template-columns:64px 1fr 44px;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--muted)}
 .sliders input[type=range]{width:100%;accent-color:var(--accent)}
 .facewarn{font-size:12px!important;color:var(--accent-d)!important;margin-top:8px!important}
+/* 미니미 선택: 70종 썸네일 그리드에서 눌러 추가, 고른 것은 슬라이더로 조정 */
+.minipick{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;max-height:264px;overflow-y:auto;
+ padding:8px;border:1.5px solid #e2d6bd;border-radius:12px;background:#fff;margin-top:8px}
+.minipick button{border:1.5px solid #e8ddc8;background:#fffdf7;border-radius:9px;padding:3px;cursor:pointer}
+.minipick button:hover{border-color:var(--accent)}
+.minipick button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.minipick img{display:block;width:100%;height:52px;object-fit:contain}
+.minisel{display:flex;align-items:center;gap:8px;margin-top:10px}
+.minisel img{width:38px;height:48px;object-fit:contain;flex:none}
+.minisel b{font-size:13px;flex:1;min-width:0}
+.autominicheck{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;font-weight:700;color:var(--muted)}
+.autominicheck input{width:17px;height:17px;accent-color:var(--accent)}
 /* 사진 위 글 블록: 지면(.page) 기준 절대 배치, PDF 캡처에도 그대로 포함 */
 .overlay-copy{position:absolute;transform:translate(-50%,-50%);max-width:86%;z-index:6;pointer-events:none;
  background:rgba(17,17,17,.48);color:#fff;border-radius:12px;padding:10px 16px;text-align:center;
@@ -341,7 +358,7 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
    <h2>문구 작성</h2>
    <p>페이지를 고르면 그 페이지 문구만 열려요. 비워 두면 자동 문구가 나와요.</p>
    <div id="copyEditor"><p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p></div>
-   <button class="btn sub" id="copyResetBtn">입력한 문구·글 모두 지우기</button>
+   <button class="btn sub" id="copyResetBtn">입력한 문구·글·미니미 모두 지우기</button>
   </section>
 
   <section class="tabpane" id="pane-style">
@@ -410,6 +427,9 @@ let copyEdits={};   // 페이지별 기본 문구 수정 {페이지번호:{title
 let copyBlocks={};  // 페이지별 사진 위 글 블록 {페이지번호:[{id,title,body,x,y}]}
 let copyBlockSeq=0;
 let copyOpenPage=0; // 문구 작성에서 펼쳐 둔 페이지(한 번에 한 장만)
+let userMinis={};   // 페이지별 직접 고른 미니미 {페이지번호:[{id,sticker,x,y,size}]}
+let userMiniSeq=0;
+let autoMiniOff={}; // 페이지별 자동 미니미 끄기 {페이지번호:true}
 const TEMPLATES={cover:["band","band2","side"],toc:["toc","quote","split"],
  pic:["full","lr","rl"],ad:["classic","minimal"],back:["qr","quote"]};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -487,7 +507,12 @@ function pageCopy(pg,i){
  return pgCaption(pg,i)}
 /* 사진 위 글 블록 HTML: 화면 렌더와 PDF 캡처가 같은 함수를 써서 보이는 대로 출력된다 */
 function overlayHtml(pg,i){const blocks=copyBlocks[i]||[];
- return blocks.map(b=>{
+ const picked=(userMinis[i]||[]).map(m=>{
+  const sticker=MINI_STICKERS[m.sticker];if(!sticker)return "";
+  return `<div class="minimi user" data-sticker="${esc(sticker.file)}"
+   style="left:${m.x}%;top:${m.y}%;width:${m.size}%" role="img" aria-label="직접 고른 미니미 스티커">`+
+   `<img class="sticker" src="${miniStickerSrc(sticker.file)}" alt="" onerror="this.parentNode.remove()"></div>`}).join("");
+ return picked+blocks.map(b=>{
   if(!b.title&&!b.body)return "";
   return `<div class="overlay-copy" style="left:${b.x}%;top:${b.y}%">`+
    (b.title?`<div class="ot">${esc(b.title)}</div>`:"")+
@@ -1128,7 +1153,7 @@ function makeLayers(group){
  layers.mood=mood;layers.seed=seedBase;
  return layers;
 }
-function collageHtml(pg){
+function collageHtml(pg,i){
  if(!pg.layers||!pg.layers.length)pg.layers=makeLayers(pg.group);
  // 풀샷 보장: 메인 레이어가 없으면 추가하고, 있으면 정확히 1장만 전체 영역으로 강제
  let mainSeen=false;
@@ -1151,7 +1176,7 @@ function collageHtml(pg){
  // 미니미 소품: 화보마다 하단 빈 공간에 1개 이상, 가능하면 작은 두 번째까지
  // (모두 하단 띠에만 배치해 얼굴 영역 침범 금지). 스티커는 셔플 덱에서 뽑아 둔 것.
  const mainPhoto=pgPhoto(pg);
- const placements=mainPhoto&&mainPhoto.src?minimiPlacements(pg,seed):[];
+ const placements=mainPhoto&&mainPhoto.src&&!(i!=null&&autoMiniOff[i])?minimiPlacements(pg,seed):[];
  const fallbackBase=Math.floor(rngOf(seed+1234)()*MINI_STICKERS.length);
  const stickerIdx=Array.isArray(pg.minis)&&pg.minis.length
   ?pg.minis:[fallbackBase,(fallbackBase+1+Math.floor(rngOf(seed+4321)()*(MINI_STICKERS.length-1)))%MINI_STICKERS.length];
@@ -1199,12 +1224,12 @@ function picPage(pg,i){const c=pgCaption(pg,i);
  const byline="글·사진 @"+esc(displayId())+(date?" · "+esc(date):"")+
   (pg.group&&pg.group.photos.length>1?" · 사진 "+pg.group.photos.length+"장":"");
  if(pg.template==="full")return `<div class="phead"><div class="kicker">Photo Story</div><h3>${esc(c.title)}</h3>
-  <div class="byline">${byline}</div></div>${collageHtml(pg)}
+  <div class="byline">${byline}</div></div>${collageHtml(pg,i)}
   <div class="pbody">${body} <span class="tags">${esc(c.tags)}</span></div>${foot(i,pg.label)}`;
  const txt=`<div class="txt"><div class="kicker">Photo Story</div><h3>${esc(c.title)}</h3>
   <p>${body}</p><p class="tags">${esc(c.tags)}</p>
   <p class="byline">${byline}</p></div>`;
- const ph=collageHtml(pg);
+ const ph=collageHtml(pg,i);
  return `<div class="split ${pg.template}">${pg.template==="lr"?ph+txt:txt+ph}</div>${foot(i,pg.label)}`}
 function adCopy(p){const c=captionParts(p.caption),t=(c.title+" "+c.body+" "+c.tags);
  if(/레드|빨강|red|rouge/i.test(t))return{brand:"ROUGE ATELIER",line:"레드는, 설명이 필요 없다",sub:c.title+" — 오늘의 색이 곧 오늘의 태도."};
@@ -1221,7 +1246,7 @@ function adPage(pg,i){const p=pgPhoto(pg),ad=adCopy(p),c=pageCopy(pg,i);
  const stickerIdx=Array.isArray(pg.minis)&&pg.minis.length>=4?pg.minis
   :[0,1,2,3].map(k=>(fallbackBase+k*17)%MINI_STICKERS.length);
  const spots=adMiniPlacements(stickerIdx,i);
- const adMinis=spots.map((style,k)=>
+ const adMinis=autoMiniOff[i]?"":spots.map((style,k)=>
   minimiHtml(pg,mood,3000+k*7919+stickerIdx[k],"ad",stickerIdx[k],
    "",style)).join("");
  return `<div class="adtop"><span>Advertisement</span><span>My.M Vol.${nextVol()}</span></div>
@@ -1293,7 +1318,7 @@ function newLayout(onlyPage){buildDeck();
  applyStyle();render()}
 
 /* 문구 작성 탭: 페이지 타일(번호·페이지·제목·이 페이지 보기)만 먼저 보여 주고,
-   타일을 누르면 그 페이지 카드 하나만 펼쳐 제목·본문·해시태그와 사진 위 글 블록을 처리한다.
+   타일을 누르면 그 페이지 카드 하나만 펼쳐 제목·본문·해시태그, 사진 위 글 블록, 직접 고른 미니미를 처리한다.
    입력 즉시 render()로 지면에 반영되고, PDF도 같은 overlayHtml을 써서 그대로 출력된다. */
 function renderCopyEditor(){
  const box=$("#copyEditor");if(!box)return;
@@ -1325,6 +1350,30 @@ function renderCopyEditor(){
     </div>
     <p class="facewarn">얼굴을 가리지 않게 위치를 조정해 주세요.</p>
    </div>`).join("");
+ const pickedMinis=userMinis[i]||[];
+ const pickedHtml=pickedMinis.map((m,k)=>{
+  const sticker=MINI_STICKERS[m.sticker];
+  return `
+   <div class="textblock">
+    <div class="minisel"><img src="${miniStickerSrc(sticker.file)}" alt="">
+     <b>미니미 ${k+1} · ${esc(sticker.label)}</b>
+     <button type="button" class="blockdel" data-mini-del="${i}:${m.id}">삭제</button></div>
+    <div class="sliders">
+     <label>가로 위치<input type="range" min="5" max="95" step="1" value="${m.x}" data-mini-x="${i}:${m.id}"><span>${m.x}%</span></label>
+     <label>세로 위치<input type="range" min="8" max="95" step="1" value="${m.y}" data-mini-y="${i}:${m.id}"><span>${m.y}%</span></label>
+     <label>크기<input type="range" min="8" max="20" step="0.5" value="${m.size}" data-mini-size="${i}:${m.id}"><span>${m.size}%</span></label>
+    </div>
+   </div>`}).join("");
+ const miniHtml=`
+   <div class="textblock">
+    <div class="blockhead"><b>미니미 넣기</b><span style="font-size:12px;font-weight:800;color:var(--muted)">${pickedMinis.length}개 선택됨</span></div>
+    <p style="font-size:12.5px;color:var(--muted);margin-top:6px">아래 70종에서 누르면 이 페이지에 추가돼요. 여러 개 넣을 수 있고, 위치와 크기는 슬라이더로 조정해요.</p>
+    <div class="minipick" id="miniPickGrid">${MINI_STICKERS.map((st,k)=>
+     `<button type="button" data-mini-add="${i}:${k}" title="${esc(st.label)} 추가" aria-label="${esc(st.label)} 미니미 추가"><img src="${miniStickerSrc(st.file)}" alt="" loading="lazy"></button>`).join("")}</div>
+    ${(pg.kind==="pic"||pg.kind==="ad")?`<label class="autominicheck"><input type="checkbox" data-auto-mini-off="${i}"${autoMiniOff[i]?" checked":""}><span>자동 미니미 끄기 (직접 고른 것만 보여요)</span></label>`:""}
+    ${pickedHtml}
+    <p class="facewarn">얼굴을 가리지 않게 위치를 조정해 주세요. 기본 위치는 아래쪽이에요.</p>
+   </div>`;
  const cardHtml=`<div class="copycard">
    <div class="copyhead"><b>${String(i+1).padStart(2,"0")} · ${esc(pg.label)}</b><span>편집 중</span></div>
    <label class="copyfield"><span>${i===0?"표지 제목":"제목"}</span>
@@ -1335,6 +1384,7 @@ function renderCopyEditor(){
     <input type="text" data-copy-field="tags" data-i="${i}" value="${esc(e.tags!==undefined?e.tags:"")}" placeholder="${esc(base.tags||"#해시태그")}" autocomplete="off"></label>
    ${blockHtml}
    <button type="button" class="blockadd" data-block-add="${i}">＋ 이 페이지에 글 추가</button>
+   ${miniHtml}
   </div>`;
  box.innerHTML=`<div class="copytiles">${tilesHtml}</div>${cardHtml}`;
  box.querySelectorAll("[data-copy-field]").forEach(el=>el.addEventListener("input",()=>{
@@ -1366,6 +1416,32 @@ function renderCopyEditor(){
   const [i,id]=btn.dataset.blockDel.split(":").map(Number);
   copyBlocks[i]=(copyBlocks[i]||[]).filter(x=>x.id!==id);
   renderCopyEditor();render()}));
+ const miniSlide=(attr,key)=>box.querySelectorAll("["+attr+"]").forEach(el=>
+  el.addEventListener("input",()=>{
+   const [i,id]=el.getAttribute(attr).split(":").map(Number);
+   const m=(userMinis[i]||[]).find(x=>x.id===id);
+   if(m){m[key]=+el.value;
+    el.parentElement.querySelector("span").textContent=el.value+"%";render()}}));
+ miniSlide("data-mini-x","x");miniSlide("data-mini-y","y");miniSlide("data-mini-size","size");
+ box.querySelectorAll("[data-mini-add]").forEach(btn=>btn.addEventListener("click",()=>{
+  const [i,sticker]=btn.dataset.miniAdd.split(":").map(Number);
+  const grid=box.querySelector("#miniPickGrid"),scroll=grid?grid.scrollTop:0;
+  userMinis[i]=userMinis[i]||[];
+  // 기본 위치는 얼굴을 피한 아래쪽에 번갈아 두고, 이후 슬라이더로 조정한다
+  const spots=[[18,86],[82,86],[50,88],[30,78],[70,78]];
+  const [x,y]=spots[userMinis[i].length%spots.length];
+  userMinis[i].push({id:++userMiniSeq,sticker,x,y,size:16});
+  copyOpenPage=i;curPage=i;showAll=false;$("#allBtn").textContent="전체 보기";
+  renderCopyEditor();render();
+  const nextGrid=$("#miniPickGrid");if(nextGrid)nextGrid.scrollTop=scroll}));
+ box.querySelectorAll("[data-mini-del]").forEach(btn=>btn.addEventListener("click",()=>{
+  const [i,id]=btn.dataset.miniDel.split(":").map(Number);
+  userMinis[i]=(userMinis[i]||[]).filter(x=>x.id!==id);
+  renderCopyEditor();render()}));
+ box.querySelectorAll("[data-auto-mini-off]").forEach(el=>el.addEventListener("change",()=>{
+  if(el.checked)autoMiniOff[+el.dataset.autoMiniOff]=true;
+  else delete autoMiniOff[+el.dataset.autoMiniOff];
+  render()}));
  box.querySelectorAll("[data-copy-tile]").forEach(btn=>btn.addEventListener("click",()=>{
   copyOpenPage=+btn.dataset.copyTile;
   curPage=copyOpenPage;showAll=false;$("#allBtn").textContent="전체 보기";
@@ -1373,8 +1449,8 @@ function renderCopyEditor(){
   const tile=box.querySelector(`[data-copy-tile="${copyOpenPage}"]`);
   if(tile)tile.focus({preventScroll:true})}))}
 $("#copyResetBtn").addEventListener("click",()=>{
- copyEdits={};copyBlocks={};renderCopyEditor();render();
- toast("입력한 문구와 글을 모두 지웠어요")});
+ copyEdits={};copyBlocks={};userMinis={};autoMiniOff={};renderCopyEditor();render();
+ toast("입력한 문구와 글, 미니미를 모두 지웠어요")});
 function renderThumbs(){
  const reps=[];const seen=new Map();
  photos.forEach((p,i)=>{const id=p.post_id||p.postId||("single:"+i);
