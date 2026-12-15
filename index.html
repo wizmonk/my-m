@@ -65,11 +65,15 @@ input[type=file]{width:100%;font-size:13.5px}
 .mag.all .page{display:flex!important;background:var(--paper);box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .page{display:none;aspect-ratio:3/4.1;flex-direction:column;overflow:hidden;position:relative;background:var(--paper)}
 .page.on{display:flex}
-.band{background:var(--band);color:var(--band-ink);padding:14px 20px 10px;text-align:center;flex:none}
-.band .mast{font-family:var(--serif);font-size:clamp(44px,9vw,76px);font-weight:800;line-height:1;letter-spacing:.03em}
+.band{background:var(--band);color:var(--band-ink);padding:14px 20px 16px;text-align:center;flex:none;display:flex;flex-direction:column;align-items:center;gap:12px}
+.band .mast{font-family:var(--serif);font-size:clamp(44px,9vw,76px);font-weight:800;line-height:1.15;letter-spacing:.03em}
 html[data-style="c"] .band .mast{font-weight:600;letter-spacing:.16em}
 html[data-style="b"] .band .mast{letter-spacing:-.02em}
-.band .sub{font-size:12px;letter-spacing:.28em;text-transform:uppercase;opacity:.85;margin-top:4px}
+/* 부제(The Personal Fashion Issue 등)는 제호(My.M) 아래에 충분한 간격을 두고 배치해 겹치지 않게 한다 */
+.band .sub{font-size:12px;line-height:1.5;letter-spacing:.24em;text-transform:uppercase;opacity:.85;margin:0}
+.mag.all .band{gap:8px;padding:10px 12px 12px}
+.mag.all .band .mast{font-size:40px}
+.mag.all .band .sub{font-size:10px;letter-spacing:.16em}
 .ph{flex:1;min-height:0;position:relative;overflow:hidden}
 .ph img{width:100%;height:100%;object-fit:cover;object-position:center top;cursor:zoom-in}
 .coverline{background:var(--band);color:var(--band-ink);padding:14px 20px 16px;flex:none;border-top:3px solid var(--accent)}
@@ -196,7 +200,10 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
    <input type="text" id="instaId" placeholder="@내아이디" autocomplete="off">
    <label class="check"><input type="checkbox" id="ownCheck">
     <span>본인 계정입니다. 내 사진으로만 잡지를 만들며, 발행본이 공개 갤러리에 오르는 데 동의해요.</span></label>
-   <p class="notice">본인 계정 공식 API 연결은 다음 단계에서 열려요. 지금은 왼쪽 ‘내 사진 올리기’ 탭에서 본인 사진을 올리거나, 샘플 사진으로 먼저 만들어 볼 수 있어요.</p>
+   <button class="btn" id="igConnectBtn">인스타그램 본인 계정 연결</button>
+   <p class="notice" id="igStatus">공식 API로 본인 계정만 연결해요. 타인 계정은 사용할 수 없고, 공식 API는 프로페셔널(비즈니스·크리에이터) 계정만 지원해요. 개인 계정은 크리에이터로 전환하거나 ‘내 사진 올리기’로 진행해 주세요.</p>
+   <button class="btn sub" id="igLoadBtn" hidden>연결된 계정 사진 불러오기</button>
+   <button class="btn sub" id="igLogoutBtn" hidden>연결 해제</button>
    <button class="btn sub" id="sampleBtn">샘플 사진으로 만들기</button>
   </section>
 
@@ -287,9 +294,11 @@ function captionParts(c){const lines=String(c||"").split("\n").map(s=>s.trim()).
  const tags=(String(c||"").match(/#[^\s#]+/g)||[]).join(" ");
  return {title:(lines[0]||"무제").replace(/#[^\s#]+/g,"").trim()||"무제",
  body:lines.slice(1).join(" ").replace(/#[^\s#]+/g,"").trim(),tags}}
-function photoKey(p){let h=0;const s=p.src;for(let i=0;i<s.length;i+=Math.max(1,Math.floor(s.length/400))){h=(h*31+s.charCodeAt(i))>>>0}
+function photoKey(p){if(p.key)return p.key; /* 인스타 사진은 게시물 id 기반 키(서버 기록과 동일) */
+ let h=0;const s=p.src;for(let i=0;i<s.length;i+=Math.max(1,Math.floor(s.length/400))){h=(h*31+s.charCodeAt(i))>>>0}
  return s.length+":"+h}
-function usedKeys(){try{return new Set(JSON.parse(localStorage.getItem("mym_used_photos")||"[]"))}catch(e){return new Set()}}
+let serverUsedKeys=new Set(); /* 서버(mym_used_photos)에 기록된 이전 발행 사진 */
+function usedKeys(){try{return new Set([...JSON.parse(localStorage.getItem("mym_used_photos")||"[]"),...serverUsedKeys])}catch(e){return new Set(serverUsedKeys)}}
 function shuffled(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function buildDeck(){ // 이전 발행 사진 제외 우선, 부족하면 재사용
  const used=usedKeys(), exclude=$("#excludeUsed").checked;
@@ -516,10 +525,47 @@ let touchX=null;$("#mag").addEventListener("touchstart",e=>touchX=e.touches[0].c
 $("#mag").addEventListener("touchend",e=>{if(touchX==null)return;const dx=e.changedTouches[0].clientX-touchX;
  if(Math.abs(dx)>48)go(dx<0?1:-1);touchX=null},{passive:true});
 $("#lightbox").addEventListener("click",()=>$("#lightbox").classList.remove("on"));
-function renderLibrary(){const list=JSON.parse(localStorage.getItem("mym_library")||"[]");
+let serverIssues=null; /* null=서버 미확인, []=서버 갤러리 비어 있음 */
+function renderLibrary(){
+ if(serverIssues&&serverIssues.length){
+  $("#library").innerHTML=serverIssues.map(x=>
+   `<div class="card">${x.cover_thumbnail?`<img src="${esc(x.cover_thumbnail)}" alt="" style="width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;border-radius:10px">`:""}
+   <b>My.M Vol.${esc(x.vol)}</b><div>@${esc(x.username)} · ${esc(x.page_count)}페이지</div>
+   <div>${esc(new Date(x.published_at).toLocaleDateString("ko-KR"))} 발행 · 공개 갤러리</div></div>`).join("");
+  return}
+ const list=JSON.parse(localStorage.getItem("mym_library")||"[]");
  $("#library").innerHTML=list.length?list.slice().reverse().map(x=>
-  `<div class="card"><b>My.M Vol.${x.vol}</b><div>@${esc(x.id)} · ${esc(x.pages||"")}페이지</div><div>${esc(x.date)} 발행 · 공개 갤러리</div></div>`).join("")
+  `<div class="card"><b>My.M Vol.${x.vol}</b><div>@${esc(x.id)} · ${esc(x.pages||"")}페이지</div><div>${esc(x.date)} 발행 · 이 브라우저 기록</div></div>`).join("")
   :"<p>아직 발행 기록이 없어요.</p>"}
+async function loadGallery(){try{
+  const r=await fetch("/api/issues?limit=30");if(!r.ok)return;
+  const d=await r.json();if(d.configured){serverIssues=d.issues||[];renderLibrary()}
+ }catch(e){/* 서버가 없으면 로컬 기록만 보여준다 */}}
+function coverThumbnail(){return new Promise(res=>{
+ const p=deck[0];if(!p||!p.src)return res(null);
+ const img=new Image();img.crossOrigin="anonymous";
+ img.onload=()=>{try{const c=document.createElement("canvas");
+  const w=420;c.width=w;c.height=Math.round(w*4/3);
+  const scale=Math.max(c.width/img.width,c.height/img.height);
+  const dw=img.width*scale,dh=img.height*scale;
+  c.getContext("2d").drawImage(img,(c.width-dw)/2,0,dw,dh); /* 상단 기준: 얼굴 안 잘림 */
+  res(c.toDataURL("image/jpeg",.72))}catch(e){res(null)}};
+ img.onerror=()=>res(null);img.src=p.src})}
+async function publishToServer(){
+ try{
+  const r=await fetch("/api/issues",{method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({style:styleMode,page_count:pages.length,
+    cover_thumbnail:await coverThumbnail(),
+    photo_keys:deck.map(photoKey),
+    layout:pages.map(pg=>({kind:pg.kind,label:pg.label,template:pg.template}))})});
+  const d=await r.json().catch(()=>null);
+  if(r.ok&&d&&d.issue){
+   deck.forEach(p=>serverUsedKeys.add(photoKey(p)));
+   toast("공개 갤러리에 Vol."+d.issue.vol+" 발행됐어요");
+   loadGallery();return true}
+  if(r.status===401)toast("본인 계정 연결 전이라 이 브라우저에만 기록했어요");
+ }catch(e){/* 오프라인/미설정: 로컬 기록으로 충분 */}
+ return false}
 function publish(){if(!photos.length)return toast("먼저 사진을 올려 잡지를 만들어 주세요");
  if(!instaId()||!$("#ownCheck").checked)return toast("아이디 입력과 본인 계정 확인이 필요해요");
  const vol=nextVol(),date=new Date().toISOString().slice(0,10).replace(/-/g,"");
@@ -531,12 +577,58 @@ function publish(){if(!photos.length)return toast("먼저 사진을 올려 잡�
   localStorage.setItem("mym_used_photos",JSON.stringify([...used]));
   const list=JSON.parse(localStorage.getItem("mym_library")||"[]");
   list.push({id:instaId(),vol,pages:pages.length,date:new Date().toLocaleDateString("ko-KR")});
-  localStorage.setItem("mym_library",JSON.stringify(list));renderLibrary();render()},350)}
+  localStorage.setItem("mym_library",JSON.stringify(list));renderLibrary();render();
+  publishToServer()},350)}
 $("#pdfBtn").addEventListener("click",publish);
 $("#pdfBtn2").addEventListener("click",publish);
 $("#instaId").addEventListener("input",render);
 $("#ownCheck").addEventListener("change",updatePublishState);
-renderLibrary();render();
+/* 본인 계정 공식 API 연결 */
+let igConnected=false;
+function setIgUi(username){
+ igConnected=!!username;
+ $("#igConnectBtn").hidden=igConnected;
+ $("#igLoadBtn").hidden=!igConnected;
+ $("#igLogoutBtn").hidden=!igConnected;
+ if(username){
+  $("#instaId").value=username;$("#ownCheck").checked=true;
+  $("#igStatus").textContent="@"+username+" 본인 계정이 연결됐어요. 사진을 불러오면 이전 발행에 쓴 사진은 서버 기록 기준으로 빼고 만들어요.";
+  render()}}
+$("#igConnectBtn").addEventListener("click",()=>{location.href="/api/instagram/auth"});
+$("#igLogoutBtn").addEventListener("click",async()=>{
+ try{await fetch("/api/instagram/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})}catch(e){}
+ serverUsedKeys=new Set();setIgUi(null);
+ $("#igStatus").textContent="연결을 해제했어요. 다시 연결하거나 ‘내 사진 올리기’로 진행해 주세요.";
+ toast("인스타그램 연결을 해제했어요")});
+$("#igLoadBtn").addEventListener("click",async()=>{
+ toast("연결된 계정 사진을 불러오는 중이에요");
+ try{
+  const r=await fetch("/api/instagram/media");const d=await r.json().catch(()=>null);
+  if(!r.ok||!d||!d.photos){toast((d&&d.message)||"사진을 불러오지 못했어요");return}
+  serverUsedKeys=new Set(d.used_photo_keys||[]);
+  photos=d.photos.map(p=>({src:p.src,caption:p.caption||"",key:p.key}));
+  if(!photos.length){toast("불러올 사진 게시물이 없어요");return}
+  usedCount=photos.length;renderThumbs();buildDeck();buildPages(false);applyStyle();render();
+  toast("본인 계정 사진 "+photos.length+"장으로 "+pages.length+"페이지 잡지를 만들었어요");
+ }catch(e){toast("사진을 불러오지 못했어요")}});
+async function checkIgSession(){
+ const igParam=new URLSearchParams(location.search).get("ig");
+ const msgs={connected:"인스타그램 본인 계정이 연결됐어요",
+  not_configured:"인스타그램 연결이 아직 설정되지 않았어요. 내 사진 올리기로 진행해 주세요",
+  state_error:"연결 확인에 실패했어요. 다시 시도해 주세요",
+  token_error:"인스타그램 인증에 실패했어요. 프로페셔널 계정인지 확인해 주세요",
+  profile_error:"계정 정보를 읽지 못했어요. 다시 연결해 주세요",
+  db_error:"연결 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요",
+  error:"연결 중 오류가 생겼어요. 다시 시도해 주세요"};
+ if(igParam&&msgs[igParam]){toast(msgs[igParam]);
+  history.replaceState(null,"",location.pathname)}
+ try{
+  const r=await fetch("/api/instagram/media?session=1");
+  if(!r.ok)return;
+  const d=await r.json();
+  if(d.connected){serverUsedKeys=new Set(d.used_photo_keys||[]);setIgUi(d.username)}
+ }catch(e){/* 서버 미설정: 업로드/샘플 흐름 그대로 */}}
+renderLibrary();render();loadGallery();checkIgSession();
 </script>
 </body>
 </html>
