@@ -159,15 +159,19 @@ html[data-style="b"] .band .mast{letter-spacing:-.02em}
 .collage .deco.small{width:34px;height:34px;font-size:18px}
 html[data-style="b"] .collage .deco{border:3px solid #fff}
 html[data-style="c"] .collage .deco{background:rgba(250,246,238,.94);box-shadow:0 4px 12px rgba(90,70,40,.25)}
-/* 미니미 소품: 하단 모서리 고정이라 메인 사진 상단 얼굴 영역을 가리지 않는다 */
+/* 미니미 소품: 화보마다 1개 이상, 빈 공간이 있으면 작은 두 번째 미니미까지.
+   모두 하단 띠에만 배치해 메인 사진 상단 얼굴 영역을 가리지 않는다 */
 .collage .minimi{position:absolute;z-index:9;bottom:2%;width:clamp(72px,19%,112px);
  aspect-ratio:7/9;pointer-events:none;filter:drop-shadow(0 10px 18px rgba(0,0,0,.32))}
 .collage .minimi.left{left:2.5%}
 .collage .minimi.right{right:2.5%}
+.collage .minimi.center{left:50%;bottom:1.5%}
+.collage .minimi.small{z-index:10;bottom:1.5%;width:clamp(54px,15%,88px)}
 .collage .minimi svg{display:block;width:100%;height:100%}
 .collage .minimi img.sticker{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom}
 .collage .minimi .svgfallback{width:100%;height:100%}
 html[data-style="c"] .collage .minimi{width:clamp(66px,17%,100px)}
+html[data-style="c"] .collage .minimi.small{width:clamp(50px,14%,80px)}
 /* A 보그형: 비대칭 에디토리얼 — 메인은 좌측 크게, 보조는 우하단 계단식, 각진 모서리 */
 html[data-style="a"] .collage{background:#e9e0cf}
 html[data-style="a"] .collage .layer{border:6px solid #fff;border-radius:2px}
@@ -377,6 +381,22 @@ function photoKey(p){if(p.key)return p.key; /* 인스타 사진은 게시물 id 
 let serverUsedKeys=new Set(); /* 서버(mym_used_photos)에 기록된 이전 발행 사진 */
 function usedKeys(){try{return new Set([...JSON.parse(localStorage.getItem("mym_used_photos")||"[]"),...serverUsedKeys])}catch(e){return new Set(serverUsedKeys)}}
 function shuffled(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+/* 미니미 셔플 덱: 70종을 섞어 한 장씩 뽑으므로 같은 호 안에서 중복이 거의 없고,
+   페이지를 다시 만들 때(레이아웃·사진·페이지 셔플) 직전 미니미는 피해서 뽑아
+   셔플 버튼을 누르면 미니미도 반드시 바뀐다. 렌더링만으로는 바뀌지 않는다. */
+let miniDeck=[],miniDeckCursor=0;
+function drawMiniStickers(count,avoid){
+ const blocked=new Set(avoid||[]),out=[];
+ let guard=0;
+ while(out.length<count&&guard++<1000){
+  if(miniDeckCursor>=miniDeck.length){
+   miniDeck=shuffled(MINI_STICKERS.map((_,i)=>i));miniDeckCursor=0}
+  const idx=miniDeck[miniDeckCursor++];
+  if(blocked.has(idx)||out.includes(idx))continue;
+  out.push(idx)}
+ for(let i=0;out.length<count&&i<MINI_STICKERS.length;i++)
+  if(!blocked.has(i)&&!out.includes(i))out.push(i);
+ return out}
 function buildDeck(){ // 이전 발행 사진 제외 우선, 부족하면 재사용
  const used=usedKeys(), exclude=$("#excludeUsed").checked;
  const fresh=photos.filter(p=>!used.has(photoKey(p))), old=photos.filter(p=>used.has(photoKey(p)));
@@ -408,15 +428,21 @@ function buildPages(keepTemplates,keepAllTemplates){
  const seq=[["cover","표지"],["toc","목차"],["ad","가상 광고"]];
  const pics=Array.from({length:picCount},(_,i)=>["pic","화보 "+(i+1)]);
  seq.push(...pics.slice(0,3),["ad","가상 광고"],...pics.slice(3),["back","뒷표지"]);
+ const drawnMinis=new Set(); // 같은 호 안에서는 미니미가 겹치지 않게
  pages=seq.map(([kind,label],i)=>{
   const prev=(keepTemplates||keepAllTemplates)&&pages[i]&&pages[i].kind===kind?pages[i]:null;
   const pinnedPage=(keepTemplates||keepAllTemplates)&&pinned.has(i)&&prev;
   const group=groups.length?groups[i%groups.length]:null;
+  // 화보마다 미니미 2종을 셔플 덱에서 뽑아 둔다(빈 공간이 없으면 1개만 표출).
+  // 고정 페이지라도 셔플 시 직전 미니미를 피해 다시 뽑으므로 미니미는 바뀐다.
+  const minis=kind==="pic"
+   ?drawMiniStickers(2,[...(pages[i]&&pages[i].minis?pages[i].minis:[]),...drawnMinis]):[];
+  minis.forEach(x=>drawnMinis.add(x));
   return {kind,label,group,photo:group?group.deckIndex:i,
    // 사진 셔플(keepAllTemplates)은 레이아웃 템플릿을 그대로 두고 사진 순서만 바꾼다.
    // 레이어는 새 게시물 사진 수·분위기에 맞춰 다시 만든다.
    template:(pinnedPage||keepAllTemplates)&&prev?prev.template:pick(TEMPLATES[kind]),
-   layers:pinnedPage?prev.layers:makeLayers(group)}});
+   layers:pinnedPage?prev.layers:makeLayers(group),minis}});
  if(curPage>=pages.length)curPage=pages.length-1}
 function analyzeStyle(cb){const src=photoAt(0).src;if(!src)return cb("a");
  const img=new Image();img.crossOrigin="anonymous";
@@ -897,17 +923,33 @@ function minimiSvg(pal,mood,seed,pose){
  <ellipse cx="90" cy="67" rx="6.4" ry="3.8" fill="#ff9eb5" fill-opacity=".58"/>
  ${pose==="wave"?"":minimiAccessory(mood,pal,pose)}
  </svg>`}
-function minimiSide(pg,seed){
- // 보조 사진·생성 타일이 덜 차지한 하단 모서리를 고른다(빈공간 소품)
- let left=0,right=0;
+/* 하단 빈 공간 판정: 보조 사진·생성 타일이 각 하단 구역을 얼마나 차지했는지 잰다.
+   구역은 모두 y 72% 아래라 미니미가 메인 사진 얼굴(상단)을 가릴 수 없다. */
+function minimiOccupancy(pg,zone){
+ let area=0;
  (pg.layers||[]).forEach(L=>{if(L.main)return;
-  const yOverlap=Math.max(0,Math.min(100,L.y+L.h)-Math.max(68,L.y));
-  if(yOverlap<=0)return;
-  left+=Math.max(0,Math.min(26,L.x+L.w)-Math.max(0,L.x))*yOverlap;
-  right+=Math.max(0,Math.min(100,L.x+L.w)-Math.max(74,L.x))*yOverlap});
- if(Math.abs(left-right)<40)return seed%2?"left":"right";
- return left<right?"left":"right"}
-function minimiHtml(pg,mood,seed,side){
+  const xOverlap=Math.max(0,Math.min(zone.x1,L.x+L.w)-Math.max(zone.x0,L.x));
+  const yOverlap=Math.max(0,Math.min(zone.y1,L.y+L.h)-Math.max(zone.y0,L.y));
+  area+=xOverlap*yOverlap});
+ return area/((zone.x1-zone.x0)*(zone.y1-zone.y0))}
+function minimiPlacements(pg,seed){
+ const zones={left:{x0:0,x1:24,y0:72,y1:100},
+  right:{x0:76,x1:100,y0:72,y1:100},
+  center:{x0:42,x1:58,y0:76,y1:100}};
+ const occ={left:minimiOccupancy(pg,zones.left),
+  right:minimiOccupancy(pg,zones.right),
+  center:minimiOccupancy(pg,zones.center)};
+ // 첫 번째는 덜 차지한 하단 모서리에 반드시 1개(화보마다 출연 보장)
+ const primary=Math.abs(occ.left-occ.right)<.06
+  ?(seed%2?"left":"right"):(occ.left<occ.right?"left":"right");
+ const placements=[primary];
+ // 두 번째는 작은 크기로 하단 중앙 빈 공간에, 중앙이 찼으면 반대 모서리가
+ // 비었을 때만 추가한다(둘 다 찼으면 1개로 둬 사진·얼굴을 가리지 않는다)
+ const opposite=primary==="left"?"right":"left";
+ if(occ.center<=.38)placements.push("center");
+ else if(occ[opposite]<=.45)placements.push(opposite);
+ return placements}
+function minimiHtml(pg,mood,seed,side,stickerIndex,extraClass){
  const p=pgPhoto(pg);
  if(!p||!p.src)return "";
  const key=minimiKey(p.src);
@@ -917,11 +959,15 @@ function minimiHtml(pg,mood,seed,side){
  const caption=pg.group?pg.group.caption:"";
  const pose=minimiPose(caption,mood,pal);
  const rot=Math.round(rngOf(seed+99)()*4-2);
- // 생성 미니미 스티커 70종(전부 섞음, 흰 테두리) 중 하나를 시드 기반으로 랜덤 배치(셔플하면 바뀐다).
+ // 미니미 스티커 70종 중 셔플 덱에서 뽑아 둔 것을 쓴다(셔플하면 바뀐다).
  // 스티커를 못 불러오면 기존 SVG 미니미로 대체한다.
- const sticker=MINI_STICKERS[Math.floor(rngOf(seed+1234)()*MINI_STICKERS.length)];
- return `<div class="minimi ${side}" data-minimi-key="${key}" data-mood="${esc(mood)}" data-seed="${seed}" data-pose="${pose}"
-  style="transform:rotate(${rot}deg)" role="img" aria-label="미니미 스티커 소품">`+
+ const idx=Number.isFinite(stickerIndex)
+  ?((stickerIndex%MINI_STICKERS.length)+MINI_STICKERS.length)%MINI_STICKERS.length
+  :Math.floor(rngOf(seed+1234)()*MINI_STICKERS.length);
+ const sticker=MINI_STICKERS[idx];
+ const transform=(side==="center"?"translateX(-50%) ":"")+"rotate("+rot+"deg)";
+ return `<div class="minimi ${side}${extraClass?" "+extraClass:""}" data-minimi-key="${key}" data-mood="${esc(mood)}" data-seed="${seed}" data-pose="${pose}" data-sticker="${esc(sticker.file)}"
+  style="transform:${transform}" role="img" aria-label="미니미 스티커 소품">`+
   `<img class="sticker" src="${miniStickerSrc(sticker.file)}" alt="" `+
   `onerror="var p=this.parentNode;this.remove();var f=p&&p.querySelector('.svgfallback');if(f)f.hidden=false">`+
   `<div class="svgfallback" hidden>${minimiSvg(pal,mood,seed,pose)}</div></div>`}
@@ -969,9 +1015,14 @@ function collageHtml(pg){
  if(!pg.layers||!pg.layers.length)pg.layers=makeLayers(pg.group);
  // 풀샷 보장: 메인 레이어가 없으면 추가하고, 있으면 정확히 1장만 전체 영역으로 강제
  let mainSeen=false;
+ const layerMood=pg.layers.mood,layerSeed=pg.layers.seed;
  pg.layers=pg.layers.map(L=>{
   if(L.main&&!mainSeen){mainSeen=true;return {...L,x:0,y:0,w:100,h:100,r:0}}
   return L.main?{...L,main:false}:L});
+ // map은 배열에 붙인 mood·seed를 잃으므로 되살린다(안 그러면 시드가 고정돼
+ // 미니미·장식이 페이지마다 똑같아진다)
+ if(layerMood)pg.layers.mood=layerMood;
+ if(layerSeed)pg.layers.seed=layerSeed;
  if(!mainSeen)pg.layers.unshift({main:true,off:0,x:0,y:0,w:100,h:100,r:0});
  const mood=pg.layers.mood||moodOf(pg.group?pg.group.caption:"");
  const seed=pg.layers.seed||12345;
@@ -980,14 +1031,20 @@ function collageHtml(pg){
   const p=layerPhoto(pg,L);
   return `<div class="layer${L.main?" main":""}" style="left:${L.x}%;top:${L.y}%;width:${L.w}%;height:${L.h}%;transform:rotate(${L.r}deg);z-index:${i+1}"><img src="${esc(p.src)}" alt=""></div>`;
  }).join("");
- // 인물 미니미 소품: 선택 사진 인물의 특징으로 만들어 하단 빈 모서리에만 배치(얼굴 영역 침범 금지)
- const side=minimiSide(pg,seed);
- const minimi=minimiHtml(pg,mood,seed,side);
- // 이모지 장식: 미니미 반대쪽 하단 모서리에만(얼굴 영역 침범 금지)
+ // 미니미 소품: 화보마다 하단 빈 공간에 1개 이상, 가능하면 작은 두 번째까지
+ // (모두 하단 띠에만 배치해 얼굴 영역 침범 금지). 스티커는 셔플 덱에서 뽑아 둔 것.
+ const mainPhoto=pgPhoto(pg);
+ const placements=mainPhoto&&mainPhoto.src?minimiPlacements(pg,seed):[];
+ const fallbackBase=Math.floor(rngOf(seed+1234)()*MINI_STICKERS.length);
+ const stickerIdx=Array.isArray(pg.minis)&&pg.minis.length
+  ?pg.minis:[fallbackBase,(fallbackBase+1+Math.floor(rngOf(seed+4321)()*(MINI_STICKERS.length-1)))%MINI_STICKERS.length];
+ const minimi=placements.map((side,idx)=>
+  minimiHtml(pg,mood,seed+idx*7919,side,stickerIdx[idx],idx?"small":"")).join("");
+ // 이모지 장식: 미니미가 2개면 겹치지 않게 빼고, 1개면 반대쪽 하단에만(얼굴 보호)
  const art=MOOD_ART[mood]||MOOD_ART.a,rnd=rngOf(seed+77);
- const decoCount=minimi?1:1+Math.floor(rnd()*2);
+ const decoCount=placements.length>=2?0:(minimi?1:1+Math.floor(rnd()*2));
  const decoSpots=minimi
-  ?(side==="left"?[{x:88,y:82},{x:44,y:88}]:[{x:4,y:84},{x:44,y:88}])
+  ?(placements[0]==="left"?[{x:88,y:82}]:[{x:4,y:84}])
   :[{x:4,y:84},{x:88,y:82},{x:44,y:88}];
  const decos=Array.from({length:decoCount},(_,i)=>{
   const sp=decoSpots[Math.floor(rnd()*decoSpots.length)];
@@ -1101,7 +1158,10 @@ function newLayout(onlyPage){buildDeck();
   pg.template=pick(TEMPLATES[pg.kind]);
   pg.group=groups.length?pick(groups):null;
   pg.photo=pg.group?pg.group.deckIndex:0;
-  pg.layers=makeLayers(pg.group)}
+  pg.layers=makeLayers(pg.group);
+  // 이 페이지 레이아웃 셔플 때도 미니미를 직전 것·다른 페이지와 겹치지 않게 다시 뽑는다
+  if(pg.kind==="pic")pg.minis=drawMiniStickers(2,
+   pages.flatMap(x=>x.minis||[]))}
  applyStyle();render()}
 function renderThumbs(){
  const reps=[];const seen=new Map();
