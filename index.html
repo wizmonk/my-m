@@ -26,8 +26,8 @@ button{font:inherit;cursor:pointer}img{display:block;max-width:100%}
 /* 초기 시안 배치: 좌측 탭 컨트롤 + 중앙 지면 한 화면 스튜디오 */
 .studio{max-width:1320px;margin:0 auto;padding:18px 16px 70px;display:grid;grid-template-columns:360px minmax(0,1fr);gap:22px;align-items:start}
 .controls{position:sticky;top:66px;background:var(--paper);border-radius:16px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.45)}
-.tabs{display:grid;grid-template-columns:1.15fr 1fr 1fr;background:#e7dcc6}
-.tabs button{border:0;background:transparent;padding:14px 6px;font-weight:800;font-size:13.5px;color:#6b6257;border-bottom:3px solid transparent}
+.tabs{display:grid;grid-template-columns:1.2fr .9fr .7fr 1fr;background:#e7dcc6}
+.tabs button{border:0;background:transparent;padding:14px 4px;font-weight:800;font-size:13px;white-space:nowrap;color:#6b6257;border-bottom:3px solid transparent}
 .tabs button.on{background:var(--paper);color:var(--ink);border-bottom-color:var(--accent)}
 .tabpane{display:none;padding:18px}
 .tabpane.on{display:block}
@@ -276,6 +276,12 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 .bgrow input[type=color]:disabled,.bgrow input[type=range]:disabled{opacity:.35;cursor:default}
 .bgrow .bgop{flex:1;min-width:150px}
 .bgrow .bgop input[type=range]{flex:1}
+/* 지면에서 직접 드래그 이동(터치 포함): 현재 페이지의 직접 넣은 미니미·글만.
+   전체 보기와 PDF 캡처 단계에서는 드래그 대상이 아니다. */
+.mag:not(.all) .page.on [data-drag]{pointer-events:auto;cursor:grab;touch-action:none;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mag:not(.all) .page.on [data-drag] img{-webkit-user-drag:none;pointer-events:none}
+.mag:not(.all) .page.on [data-drag].dragging{cursor:grabbing;outline:2px dashed var(--accent);outline-offset:3px}
 .cover-tags{margin-top:6px}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 20px;border-radius:999px;display:none;z-index:60;font-size:14px;max-width:92vw;text-align:center}
 .toast.on{display:block}
@@ -302,7 +308,7 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 </head>
 <body>
 <header class="topbar"><span class="logo">My<b>.</b>M</span><span class="tag">내 사진 패션잡지 놀이</span>
-<span class="flow">내 사진 올리기 → 문구 작성 → 랜덤 레이아웃 → PDF 저장 = 발행</span></header>
+<span class="flow">내 사진 올리기 → 문구 작성 → 미니미 → PDF 저장 = 발행</span></header>
 
 <main class="studio">
  <!-- 좌측 탭 컨트롤 -->
@@ -310,7 +316,8 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
   <div class="tabs" role="tablist">
    <button role="tab" data-tab="upload" class="on">1. 내 사진 올리기</button>
    <button role="tab" data-tab="copy">2. 문구 작성</button>
-   <button role="tab" data-tab="style">3. 스타일·발행</button>
+   <button role="tab" data-tab="mini">3. 미니미</button>
+   <button role="tab" data-tab="style">4. 스타일·발행</button>
   </div>
 
   <section class="tabpane" id="pane-account" hidden aria-hidden="true">
@@ -365,7 +372,14 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
    <h2>문구 작성</h2>
    <p>페이지를 고르면 그 페이지 문구만 열려요. 비워 두면 자동 문구가 나와요.</p>
    <div id="copyEditor"><p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p></div>
-   <button class="btn sub" id="copyResetBtn">입력한 문구·글·미니미 모두 지우기</button>
+   <button class="btn sub" id="copyResetBtn">입력한 문구·글 모두 지우기</button>
+  </section>
+
+  <section class="tabpane" id="pane-mini">
+   <h2>미니미</h2>
+   <p>페이지를 고르면 그 페이지에 미니미를 넣을 수 있어요. 지면에서 직접 드래그해도 옮길 수 있어요.</p>
+   <div id="miniEditor"><p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p></div>
+   <button class="btn sub" id="miniResetBtn">직접 넣은 미니미 모두 지우기</button>
   </section>
 
   <section class="tabpane" id="pane-style">
@@ -434,6 +448,7 @@ let copyEdits={};   // 페이지별 기본 문구 수정 {페이지번호:{title
 let copyBlocks={};  // 페이지별 사진 위 글 블록 {페이지번호:[{id,title,body,x,y,bgNone,bgColor,bgOpacity}]}
 let copyBlockSeq=0;
 let copyOpenPage=0; // 문구 작성에서 펼쳐 둔 페이지(한 번에 한 장만)
+let miniOpenPage=0; // 미니미 탭에서 펼쳐 둔 페이지(한 번에 한 장만)
 let userMinis={};   // 페이지별 직접 고른 미니미 {페이지번호:[{id,sticker,x,y,size}]}
 let userMiniSeq=0;
 let autoMiniOff={}; // 페이지별 자동 미니미 끄기 {페이지번호:true}
@@ -516,7 +531,7 @@ function pageCopy(pg,i){
 function overlayHtml(pg,i){const blocks=copyBlocks[i]||[];
  const picked=(userMinis[i]||[]).map(m=>{
   const sticker=MINI_STICKERS[m.sticker];if(!sticker)return "";
-  return `<div class="minimi user" data-sticker="${esc(sticker.file)}"
+  return `<div class="minimi user" data-drag="mini:${i}:${m.id}" title="드래그해 이동" data-sticker="${esc(sticker.file)}"
    style="left:${m.x}%;top:${m.y}%;width:${m.size}%" role="img" aria-label="직접 고른 미니미 스티커">`+
    `<img class="sticker" src="${miniStickerSrc(sticker.file)}" alt="" onerror="this.parentNode.remove()"></div>`}).join("");
  return picked+blocks.map(b=>{
@@ -527,7 +542,7 @@ function overlayHtml(pg,i){const blocks=copyBlocks[i]||[];
   const light=(0.2126*r+0.7152*g+0.0722*bl)>165&&op>0.45;
   const bgStyle=b.bgNone?"background:transparent;box-shadow:none;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.65),0 0 3px rgba(0,0,0,.5)"
    :`background:rgba(${r},${g},${bl},${op});color:${light?"#161616":"#fff"};text-shadow:none`;
-  return `<div class="overlay-copy" style="left:${b.x}%;top:${b.y}%;${bgStyle}">`+
+  return `<div class="overlay-copy" data-drag="block:${i}:${b.id}" title="드래그해 이동" style="left:${b.x}%;top:${b.y}%;${bgStyle}">`+
    (b.title?`<div class="ot">${esc(b.title)}</div>`:"")+
    (b.body?`<div class="ob">${esc(b.body)}</div>`:"")+"</div>"}).join("")}
 function layerPhoto(pg,L){
@@ -560,7 +575,7 @@ function buildPages(keepTemplates,keepAllTemplates){
    template:(pinnedPage||keepAllTemplates)&&prev?prev.template:pick(TEMPLATES[kind]),
    layers:pinnedPage?prev.layers:makeLayers(group),minis}});
  if(curPage>=pages.length)curPage=pages.length-1;
- renderCopyEditor()}
+ renderCopyEditor();renderMiniEditor()}
 function analyzeStyle(cb){const src=photoAt(0).src;if(!src)return cb("a");
  const img=new Image();img.crossOrigin="anonymous";
  img.onload=()=>{try{const c=document.createElement("canvas");c.width=c.height=24;const x=c.getContext("2d");
@@ -1330,21 +1345,27 @@ function newLayout(onlyPage){buildDeck();
    pages.flatMap(x=>x.minis||[]))}
  applyStyle();render()}
 
-/* 문구 작성 탭: 페이지 타일(번호·페이지·제목·이 페이지 보기)만 먼저 보여 주고,
-   타일을 누르면 그 페이지 카드 하나만 펼쳐 제목·본문·해시태그, 사진 위 글 블록, 직접 고른 미니미를 처리한다.
-   입력 즉시 render()로 지면에 반영되고, PDF도 같은 overlayHtml을 써서 그대로 출력된다. */
+/* 문구 작성·미니미 탭: 페이지 타일(번호·페이지·제목/개수·이 페이지 보기)만 먼저 보여 주고,
+   타일을 누르면 그 페이지 카드 하나만 펼쳐 처리한다.
+   입력 즉시 render()로 지면에 반영되고, PDF도 같은 overlayHtml을 써서 그대로 출력된다.
+   지면의 글·미니미는 직접 드래그(터치 포함)로도 옮길 수 있고 슬라이더와 동기화된다. */
+function pageTilesHtml(openPage,kind){
+ return `<div class="copytiles">`+pages.map((pg,i)=>{
+  const on=i===openPage;
+  let sub;
+  if(kind==="copy"){
+   const base=pg.kind==="ad"||pg.kind==="back"?pageCopy(pg,null):baseCaption(pg);
+   const title=(copyEdits[i]&&copyEdits[i].title!==undefined)?copyEdits[i].title:base.title;
+   sub=`<span class="ttl" data-copy-tile-title="${i}">${esc(title||"제목 없음")}</span>`;
+  }else sub=`<span class="ttl">미니미 ${(userMinis[i]||[]).length}개 넣음</span>`;
+  return `<button type="button" class="copytile${on?" on":""}" data-${kind}-tile="${i}" aria-pressed="${on}" aria-label="${i+1}페이지 ${esc(pg.label)} ${kind==="copy"?"문구 편집":"미니미 넣기"}, 이 페이지 보기">
+   <span class="no">${String(i+1).padStart(2,"0")}</span><span class="lab">${esc(pg.label)}</span>
+   ${sub}
+   <span class="go">${on?"편집 중":"이 페이지 보기"}</span></button>`}).join("")+"</div>"}
 function renderCopyEditor(){
  const box=$("#copyEditor");if(!box)return;
  if(!pages.length){box.innerHTML="<p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p>";return}
  copyOpenPage=Math.min(Math.max(copyOpenPage,0),pages.length-1);
- const tilesHtml=pages.map((pg,i)=>{
-  const base=pg.kind==="ad"||pg.kind==="back"?pageCopy(pg,null):baseCaption(pg);
-  const title=(copyEdits[i]&&copyEdits[i].title!==undefined)?copyEdits[i].title:base.title;
-  const on=i===copyOpenPage;
-  return `<button type="button" class="copytile${on?" on":""}" data-copy-tile="${i}" aria-pressed="${on}" aria-label="${i+1}페이지 ${esc(pg.label)} 문구 편집, 이 페이지 보기">
-   <span class="no">${String(i+1).padStart(2,"0")}</span><span class="lab">${esc(pg.label)}</span>
-   <span class="ttl" data-copy-tile-title="${i}">${esc(title||"제목 없음")}</span>
-   <span class="go">${on?"편집 중":"이 페이지 보기"}</span></button>`}).join("");
  const i=copyOpenPage,pg=pages[i];
  const base=pg.kind==="ad"||pg.kind==="back"?pageCopy(pg,null):baseCaption(pg);
  const e=copyEdits[i]||{};
@@ -1367,32 +1388,8 @@ function renderCopyEditor(){
      <label>가로 위치<input type="range" min="8" max="92" value="${b.x}" data-block-x="${i}:${b.id}"><span>${b.x}%</span></label>
      <label>세로 위치<input type="range" min="6" max="94" value="${b.y}" data-block-y="${i}:${b.id}"><span>${b.y}%</span></label>
     </div>
-    <p class="facewarn">얼굴을 가리지 않게 위치를 조정해 주세요.</p>
+    <p class="facewarn">지면의 글을 직접 드래그해도 옮길 수 있어요. 얼굴을 가리지 않게 조정해 주세요.</p>
    </div>`).join("");
- const pickedMinis=userMinis[i]||[];
- const pickedHtml=pickedMinis.map((m,k)=>{
-  const sticker=MINI_STICKERS[m.sticker];
-  return `
-   <div class="textblock">
-    <div class="minisel"><img src="${miniStickerSrc(sticker.file)}" alt="">
-     <b>미니미 ${k+1} · ${esc(sticker.label)}</b>
-     <button type="button" class="blockdel" data-mini-del="${i}:${m.id}">삭제</button></div>
-    <div class="sliders">
-     <label>가로 위치<input type="range" min="5" max="95" step="1" value="${m.x}" data-mini-x="${i}:${m.id}"><span>${m.x}%</span></label>
-     <label>세로 위치<input type="range" min="8" max="95" step="1" value="${m.y}" data-mini-y="${i}:${m.id}"><span>${m.y}%</span></label>
-     <label>크기<input type="range" min="8" max="20" step="0.5" value="${m.size}" data-mini-size="${i}:${m.id}"><span>${m.size}%</span></label>
-    </div>
-   </div>`}).join("");
- const miniHtml=`
-   <div class="textblock">
-    <div class="blockhead"><b>미니미 넣기</b><span style="font-size:12px;font-weight:800;color:var(--muted)">${pickedMinis.length}개 선택됨</span></div>
-    <p style="font-size:12.5px;color:var(--muted);margin-top:6px">아래 70종에서 누르면 이 페이지에 추가돼요. 여러 개 넣을 수 있고, 위치와 크기는 슬라이더로 조정해요.</p>
-    <div class="minipick" id="miniPickGrid">${MINI_STICKERS.map((st,k)=>
-     `<button type="button" data-mini-add="${i}:${k}" title="${esc(st.label)} 추가" aria-label="${esc(st.label)} 미니미 추가"><img src="${miniStickerSrc(st.file)}" alt="" loading="lazy"></button>`).join("")}</div>
-    ${(pg.kind==="pic"||pg.kind==="ad")?`<label class="autominicheck"><input type="checkbox" data-auto-mini-off="${i}"${autoMiniOff[i]?" checked":""}><span>자동 미니미 끄기 (직접 고른 것만 보여요)</span></label>`:""}
-    ${pickedHtml}
-    <p class="facewarn">얼굴을 가리지 않게 위치를 조정해 주세요. 기본 위치는 아래쪽이에요.</p>
-   </div>`;
  const cardHtml=`<div class="copycard">
    <div class="copyhead"><b>${String(i+1).padStart(2,"0")} · ${esc(pg.label)}</b><span>편집 중</span></div>
    <label class="copyfield"><span>${i===0?"표지 제목":"제목"}</span>
@@ -1403,9 +1400,8 @@ function renderCopyEditor(){
     <input type="text" data-copy-field="tags" data-i="${i}" value="${esc(e.tags!==undefined?e.tags:"")}" placeholder="${esc(base.tags||"#해시태그")}" autocomplete="off"></label>
    ${blockHtml}
    <button type="button" class="blockadd" data-block-add="${i}">＋ 이 페이지에 글 추가</button>
-   ${miniHtml}
   </div>`;
- box.innerHTML=`<div class="copytiles">${tilesHtml}</div>${cardHtml}`;
+ box.innerHTML=pageTilesHtml(copyOpenPage,"copy")+cardHtml;
  box.querySelectorAll("[data-copy-field]").forEach(el=>el.addEventListener("input",()=>{
   const i=+el.dataset.i;
   copyEdits[i]=copyEdits[i]||{};
@@ -1451,6 +1447,41 @@ function renderCopyEditor(){
   const [i,id]=btn.dataset.blockDel.split(":").map(Number);
   copyBlocks[i]=(copyBlocks[i]||[]).filter(x=>x.id!==id);
   renderCopyEditor();render()}));
+ box.querySelectorAll("[data-copy-tile]").forEach(btn=>btn.addEventListener("click",()=>{
+  copyOpenPage=+btn.dataset.copyTile;
+  curPage=copyOpenPage;showAll=false;$("#allBtn").textContent="전체 보기";
+  renderCopyEditor();render();
+  const tile=box.querySelector(`[data-copy-tile="${copyOpenPage}"]`);
+  if(tile)tile.focus({preventScroll:true})}))}
+function renderMiniEditor(){
+ const box=$("#miniEditor");if(!box)return;
+ if(!pages.length){box.innerHTML="<p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p>";return}
+ miniOpenPage=Math.min(Math.max(miniOpenPage,0),pages.length-1);
+ const i=miniOpenPage,pg=pages[i];
+ const pickedMinis=userMinis[i]||[];
+ const pickedHtml=pickedMinis.map((m,k)=>{
+  const sticker=MINI_STICKERS[m.sticker];
+  return `
+   <div class="textblock">
+    <div class="minisel"><img src="${miniStickerSrc(sticker.file)}" alt="">
+     <b>미니미 ${k+1} · ${esc(sticker.label)}</b>
+     <button type="button" class="blockdel" data-mini-del="${i}:${m.id}">삭제</button></div>
+    <div class="sliders">
+     <label>가로 위치<input type="range" min="5" max="95" step="1" value="${m.x}" data-mini-x="${i}:${m.id}"><span>${m.x}%</span></label>
+     <label>세로 위치<input type="range" min="8" max="95" step="1" value="${m.y}" data-mini-y="${i}:${m.id}"><span>${m.y}%</span></label>
+     <label>크기<input type="range" min="8" max="20" step="0.5" value="${m.size}" data-mini-size="${i}:${m.id}"><span>${m.size}%</span></label>
+    </div>
+   </div>`}).join("");
+ const cardHtml=`<div class="copycard">
+   <div class="copyhead"><b>${String(i+1).padStart(2,"0")} · ${esc(pg.label)}</b><span>미니미 ${pickedMinis.length}개 선택됨</span></div>
+   <p style="font-size:12.5px;color:var(--muted);margin-top:6px">아래 70종에서 누르면 이 페이지에 추가돼요. 여러 개 넣을 수 있고, 위치와 크기는 슬라이더로 조정해요.</p>
+   <div class="minipick" id="miniPickGrid">${MINI_STICKERS.map((st,k)=>
+    `<button type="button" data-mini-add="${i}:${k}" title="${esc(st.label)} 추가" aria-label="${esc(st.label)} 미니미 추가"><img src="${miniStickerSrc(st.file)}" alt="" loading="lazy"></button>`).join("")}</div>
+   ${(pg.kind==="pic"||pg.kind==="ad")?`<label class="autominicheck"><input type="checkbox" data-auto-mini-off="${i}"${autoMiniOff[i]?" checked":""}><span>자동 미니미 끄기 (직접 고른 것만 보여요)</span></label>`:""}
+   ${pickedHtml}
+   <p class="facewarn">지면의 미니미를 직접 드래그해도 옮길 수 있어요. 얼굴을 가리지 않게 조정해 주세요. 기본 위치는 아래쪽이에요.</p>
+  </div>`;
+ box.innerHTML=pageTilesHtml(miniOpenPage,"mini")+cardHtml;
  const miniSlide=(attr,key)=>box.querySelectorAll("["+attr+"]").forEach(el=>
   el.addEventListener("input",()=>{
    const [i,id]=el.getAttribute(attr).split(":").map(Number);
@@ -1462,30 +1493,83 @@ function renderCopyEditor(){
   const [i,sticker]=btn.dataset.miniAdd.split(":").map(Number);
   const grid=box.querySelector("#miniPickGrid"),scroll=grid?grid.scrollTop:0;
   userMinis[i]=userMinis[i]||[];
-  // 기본 위치는 얼굴을 피한 아래쪽에 번갈아 두고, 이후 슬라이더로 조정한다
+  // 기본 위치는 얼굴을 피한 아래쪽에 번갈아 두고, 이후 슬라이더·드래그로 조정한다
   const spots=[[18,86],[82,86],[50,88],[30,78],[70,78]];
   const [x,y]=spots[userMinis[i].length%spots.length];
   userMinis[i].push({id:++userMiniSeq,sticker,x,y,size:16});
-  copyOpenPage=i;curPage=i;showAll=false;$("#allBtn").textContent="전체 보기";
-  renderCopyEditor();render();
+  miniOpenPage=i;curPage=i;showAll=false;$("#allBtn").textContent="전체 보기";
+  renderMiniEditor();render();
   const nextGrid=$("#miniPickGrid");if(nextGrid)nextGrid.scrollTop=scroll}));
  box.querySelectorAll("[data-mini-del]").forEach(btn=>btn.addEventListener("click",()=>{
   const [i,id]=btn.dataset.miniDel.split(":").map(Number);
   userMinis[i]=(userMinis[i]||[]).filter(x=>x.id!==id);
-  renderCopyEditor();render()}));
+  renderMiniEditor();render()}));
  box.querySelectorAll("[data-auto-mini-off]").forEach(el=>el.addEventListener("change",()=>{
   if(el.checked)autoMiniOff[+el.dataset.autoMiniOff]=true;
   else delete autoMiniOff[+el.dataset.autoMiniOff];
   render()}));
- box.querySelectorAll("[data-copy-tile]").forEach(btn=>btn.addEventListener("click",()=>{
-  copyOpenPage=+btn.dataset.copyTile;
-  curPage=copyOpenPage;showAll=false;$("#allBtn").textContent="전체 보기";
-  renderCopyEditor();render();
-  const tile=box.querySelector(`[data-copy-tile="${copyOpenPage}"]`);
+ box.querySelectorAll("[data-mini-tile]").forEach(btn=>btn.addEventListener("click",()=>{
+  miniOpenPage=+btn.dataset.miniTile;
+  curPage=miniOpenPage;showAll=false;$("#allBtn").textContent="전체 보기";
+  renderMiniEditor();render();
+  const tile=box.querySelector(`[data-mini-tile="${miniOpenPage}"]`);
   if(tile)tile.focus({preventScroll:true})}))}
 $("#copyResetBtn").addEventListener("click",()=>{
- copyEdits={};copyBlocks={};userMinis={};autoMiniOff={};renderCopyEditor();render();
- toast("입력한 문구와 글, 미니미를 모두 지웠어요")});
+ copyEdits={};copyBlocks={};renderCopyEditor();render();
+ toast("입력한 문구와 글을 모두 지웠어요")});
+$("#miniResetBtn").addEventListener("click",()=>{
+ userMinis={};autoMiniOff={};renderMiniEditor();render();
+ toast("직접 넣은 미니미를 모두 지웠어요")});
+/* 지면 직접 드래그 이동: 포인터 이벤트라 마우스·터치 모두 지원한다.
+   드래그 중에는 요소 위치만 바꿔 포인터 캡처를 유지하고, 슬라이더 값을 동기화한다.
+   끝나면 render()로 확정하며, PDF도 같은 x·y를 써서 보이는 대로 출력된다. */
+let dragState=null,suppressSwipeUntil=0;
+function syncDragSliders(kind,i,id,obj){
+ const pairs=kind==="mini"?[["data-mini-x",obj.x],["data-mini-y",obj.y]]
+  :[["data-block-x",obj.x],["data-block-y",obj.y]];
+ pairs.forEach(([attr,v])=>{
+  const el=document.querySelector(`[${attr}="${i}:${id}"]`);
+  if(el){el.value=v;
+   const sp=el.parentElement.querySelector("span");if(sp)sp.textContent=v+"%"}})}
+$("#mag").addEventListener("pointerdown",e=>{
+ if(showAll||e.button>0)return;
+ const el=e.target.closest("[data-drag]");if(!el)return;
+ const pageEl=el.closest(".page");
+ if(!pageEl||!pageEl.classList.contains("on"))return;
+ const parts=el.dataset.drag.split(":");
+ const kind=parts[0],i=+parts[1],id=+parts[2];
+ const obj=kind==="mini"?(userMinis[i]||[]).find(x=>x.id===id)
+  :(copyBlocks[i]||[]).find(x=>x.id===id);
+ if(!obj)return;
+ const rect=pageEl.getBoundingClientRect();
+ dragState={kind,i,id,obj,el,rect,moved:false,
+  dx:obj.x-(e.clientX-rect.left)/rect.width*100,
+  dy:obj.y-(e.clientY-rect.top)/rect.height*100};
+ if(kind==="mini")miniOpenPage=i;else copyOpenPage=i;
+ el.classList.add("dragging");
+ try{el.setPointerCapture(e.pointerId)}catch(err){}
+ e.preventDefault()});
+$("#mag").addEventListener("pointermove",e=>{
+ if(!dragState)return;
+ const {kind,i,id,obj,el,rect}=dragState;
+ const lim=kind==="mini"?{x:[5,95],y:[8,95]}:{x:[8,92],y:[6,94]};
+ const clamp=(v,[lo,hi])=>Math.min(hi,Math.max(lo,Math.round(v)));
+ const nx=clamp((e.clientX-rect.left)/rect.width*100+dragState.dx,lim.x);
+ const ny=clamp((e.clientY-rect.top)/rect.height*100+dragState.dy,lim.y);
+ if(nx===obj.x&&ny===obj.y)return;
+ obj.x=nx;obj.y=ny;dragState.moved=true;
+ el.style.left=nx+"%";el.style.top=ny+"%";
+ syncDragSliders(kind,i,id,obj);
+ e.preventDefault()});
+function endDrag(){
+ if(!dragState)return;
+ const moved=dragState.moved;
+ dragState.el.classList.remove("dragging");
+ dragState=null;
+ if(moved)suppressSwipeUntil=Date.now()+450; // 드래그 후 스와이프로 페이지가 넘어가지 않게
+ render()}
+$("#mag").addEventListener("pointerup",endDrag);
+$("#mag").addEventListener("pointercancel",endDrag);
 function renderThumbs(){
  const reps=[];const seen=new Map();
  photos.forEach((p,i)=>{const id=p.post_id||p.postId||("single:"+i);
@@ -1516,7 +1600,9 @@ document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",
  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
  document.querySelectorAll(".tabpane").forEach(p=>p.classList.toggle("on",p.id==="pane-"+b.dataset.tab));
  if(b.dataset.tab==="copy"&&pages.length){
-  copyOpenPage=Math.min(Math.max(curPage,0),pages.length-1);renderCopyEditor()}}));
+  copyOpenPage=Math.min(Math.max(curPage,0),pages.length-1);renderCopyEditor()}
+ if(b.dataset.tab==="mini"&&pages.length){
+  miniOpenPage=Math.min(Math.max(curPage,0),pages.length-1);renderMiniEditor()}}));
 
 /* 업로드 사진 글 생성: 파일명을 쓰지 않고 사진 분위기(밝기·채도·색온도)에 맞춰 임의 생성 */
 const MOODS={
@@ -1612,7 +1698,8 @@ $("#allBtn").addEventListener("click",()=>{showAll=!showAll;$("#allBtn").textCon
 document.addEventListener("keydown",e=>{if(e.key==="ArrowRight")go(1);if(e.key==="ArrowLeft")go(-1);
  if(e.key==="Escape")$("#lightbox").classList.remove("on")});
 let touchX=null;$("#mag").addEventListener("touchstart",e=>touchX=e.touches[0].clientX,{passive:true});
-$("#mag").addEventListener("touchend",e=>{if(touchX==null)return;const dx=e.changedTouches[0].clientX-touchX;
+$("#mag").addEventListener("touchend",e=>{if(Date.now()<suppressSwipeUntil){touchX=null;return}
+ if(touchX==null)return;const dx=e.changedTouches[0].clientX-touchX;
  if(Math.abs(dx)>48)go(dx<0?1:-1);touchX=null},{passive:true});
 $("#lightbox").addEventListener("click",()=>$("#lightbox").classList.remove("on"));
 let serverIssues=null; /* null=서버 미확인, []=서버 갤러리 비어 있음 */
@@ -1983,7 +2070,7 @@ async function checkIgSession(){
    // 단, 사용자가 이미 사진/샘플을 시작했으면 덮지 않는다.
    if(!photos.length)loadIgPosts()}
  }catch(e){/* 서버 미설정: 업로드/샘플 흐름 그대로 */}}
-renderLibrary();render();renderCopyEditor();loadGallery();
+renderLibrary();render();renderCopyEditor();renderMiniEditor();loadGallery();
 /* 인스타그램 연결은 화면에서 숨겨 자동 확인·불러오기를 하지 않는다(백엔드 코드는 유지) */
 </script>
 </body>
