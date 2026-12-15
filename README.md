@@ -18,6 +18,11 @@
   신발·포인트 색을 읽어 그 인물의 미니미 소품(고품질 SVG, 캡션 분위기 포즈)을
   만들어 하단 빈 모서리에 배치한다(얼굴 인식·신원 판정 없이 색상·형태 단서만
   사용, 읽을 수 없으면 분위기 팔레트로 대체, 얼굴을 가리지 않음).
+  생성 미니미 스티커 10종(빨간 가디건 5종·회색 스웨터 5종, 투명 PNG)이
+  화보 페이지 하단 빈 모서리에 랜덤 배치되고(못 불러오면 SVG 미니미로 대체),
+  ‘3. 스타일·발행’ 탭에서 개별 PNG로 다운로드할 수 있다.
+- `assets/mini/` — 미니미 스티커 PNG 10종
+  (`red-1.png`~`red-5.png`, `gray-1.png`~`gray-5.png`, 흰 배경 투명 처리)
 - `api/instagram/auth.js` — 본인 계정 연결 시작 (Meta 통합 로그인,
   `facebook.com/dialog/oauth?client_id&config_id&redirect_uri&response_type=code`)
 - `api/instagram/callback.js` — `graph.facebook.com` 토큰 교환, 권한·공유 계정
