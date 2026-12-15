@@ -150,7 +150,7 @@ html[data-style="b"] .band .mast{letter-spacing:-.02em}
 .collage .layer.main{box-shadow:none;border:0!important;border-radius:0!important;background:transparent}
 .collage .layer.main img{object-fit:contain;object-position:center top}
 /* 빈공간 채움: 분위기 맞춤 생성 이미지 타일 + 이모지 장식 +
-   선택 사진 색감으로 만든 인물 미니미 소품(하단 빈 모서리에만, 얼굴 보호) */
+   선택 사진 인물의 특징으로 만든 미니미 소품(하단 빈 모서리에만, 얼굴 보호) */
 .collage{background-size:cover;background-position:center}
 .collage .layer.filler img{object-fit:cover;cursor:default}
 .collage .deco{position:absolute;z-index:8;width:46px;height:46px;border-radius:50%;
@@ -160,12 +160,12 @@ html[data-style="b"] .band .mast{letter-spacing:-.02em}
 html[data-style="b"] .collage .deco{border:3px solid #fff}
 html[data-style="c"] .collage .deco{background:rgba(250,246,238,.94);box-shadow:0 4px 12px rgba(90,70,40,.25)}
 /* 미니미 소품: 하단 모서리 고정이라 메인 사진 상단 얼굴 영역을 가리지 않는다 */
-.collage .minimi{position:absolute;z-index:9;bottom:2.5%;width:clamp(54px,15%,88px);
- aspect-ratio:3/4;pointer-events:none;filter:drop-shadow(0 8px 14px rgba(0,0,0,.30))}
+.collage .minimi{position:absolute;z-index:9;bottom:2%;width:clamp(72px,19%,112px);
+ aspect-ratio:7/9;pointer-events:none;filter:drop-shadow(0 10px 18px rgba(0,0,0,.32))}
 .collage .minimi.left{left:2.5%}
 .collage .minimi.right{right:2.5%}
 .collage .minimi svg{display:block;width:100%;height:100%}
-html[data-style="c"] .collage .minimi{width:clamp(50px,13.5%,80px)}
+html[data-style="c"] .collage .minimi{width:clamp(66px,17%,100px)}
 /* A 보그형: 비대칭 에디토리얼 — 메인은 좌측 크게, 보조는 우하단 계단식, 각진 모서리 */
 html[data-style="a"] .collage{background:#e9e0cf}
 html[data-style="a"] .collage .layer{border:6px solid #fff;border-radius:2px}
@@ -492,69 +492,225 @@ function generatedFillerSrc(mood,seed){
  if(fillerCache.size>40)fillerCache.clear();
  fillerCache.set(key,src);return src}
 
-/* 인물 미니미 소품: 선택된 메인 사진에서 머리·옷·포인트 색을 읽어
-   그 색감의 작은 캐릭터(SVG)를 그 자리에서 생성한다. 얼굴 인식·신원 판정은 하지 않고
-   색상만 쓰며, 사진 색을 읽을 수 없으면(CORS 등) 캡션 분위기 팔레트로 대체한다.
+/* 인물 미니미 소품 v2: 선택된 메인 사진의 인물 특징을 읽어 그 인물의 미니미를 만든다.
+   얼굴 인식·신원 판정은 하지 않는다. 대신 사진에서 피부톤, 머리 색/길이/볼륨,
+   옷 색/형태(원피스·코트·스커트·바지)/패턴/소매, 신발·포인트 색, 가방 위치를
+   휴리스틱으로 추정해 고품질 SVG 캐릭터로 그린다. 캡션 분위기·키워드로 포즈를 정한다.
+   사진 색을 읽을 수 없으면(CORS 등) 캡션 분위기 팔레트로 대체한다.
    배치는 하단 빈 모서리뿐이라 메인 사진의 얼굴을 가리지 않는다. */
 function rgbHex(rgb){return "#"+rgb.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
 function hexRgb(hex){const n=parseInt(hex.slice(1),16);return [n>>16&255,n>>8&255,n&255]}
 function shadeRgb(rgb,f){return rgb.map(v=>f<=1?v*f:v+(255-v)*(f-1))}
+function mixRgb(a,b,t){return a.map((v,i)=>v+(b[i]-v)*t)}
+function colorDist(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])}
+function isSkinRgb(r,g,b){
+ // YCbCr 피부 영역 근사 + 기본 조건 (얼굴 인식이 아닌 색상 판정)
+ const cb=128-.168736*r-.331264*g+.5*b,cr=128+.5*r-.418688*g-.081312*b;
+ return r>80&&g>35&&b>18&&r>g&&r>b&&r-g>10&&r-b>22&&
+  cb>72&&cb<132&&cr>128&&cr<182&&(Math.max(r,g,b)-Math.min(r,g,b))>16}
+function finishPalette(p){
+ const hair=hexRgb(p.hair),outfit=hexRgb(p.outfit),skin=hexRgb(p.skin);
+ const bottom=hexRgb(p.bottom||p.pants||p.outfit);
+ p.hairDark=rgbHex(shadeRgb(hair,.58));p.hairLight=rgbHex(mixRgb(hair,[255,240,220],.42));
+ p.outfitDark=rgbHex(shadeRgb(outfit,.66));p.outfitLight=rgbHex(mixRgb(outfit,[255,255,255],.34));
+ p.bottomDark=rgbHex(shadeRgb(bottom,.66));p.bottomLight=rgbHex(mixRgb(bottom,[255,255,255],.30));
+ p.skinShadow=rgbHex(shadeRgb(skin,.86));p.pants=p.bottom||p.pants;
+ return p}
 function moodMinimiPalette(mood){
  const art=MOOD_ART[mood]||MOOD_ART.a;
  const outfit=hexRgb(art.pal[1]),accent=hexRgb(art.pal[2]);
- return {hair:"#3a2a24",outfit:rgbHex(outfit),accent:rgbHex(accent),
-  pants:rgbHex(shadeRgb(outfit,.52)),bg:rgbHex(shadeRgb(hexRgb(art.pal[0]),1.68)),
-  skin:"#ffd9c2",fromPhoto:false}}
+ return finishPalette({hair:"#3a2a24",outfit:rgbHex(outfit),accent:rgbHex(accent),
+  bottom:rgbHex(shadeRgb(outfit,.52)),bg:rgbHex(shadeRgb(hexRgb(art.pal[0]),1.68)),
+  skin:"#ffd9c2",shoes:rgbHex(accent),lip:"#c65b5b",hairStyle:"long",garment:"dress",
+  sleeve:"short",pattern:"plain",patternColor:"#ffffff",bagSide:0,fromPhoto:false})}
 function dominantRgb(data,w,h,box,weight){
  const buckets=new Map();
- const x0=Math.floor(w*box[0]),x1=Math.max(x0+1,Math.floor(w*box[1]));
- const y0=Math.floor(h*box[2]),y1=Math.max(y0+1,Math.floor(h*box[3]));
+ const x0=Math.max(0,Math.floor(w*box[0])),x1=Math.min(w,Math.max(x0+1,Math.floor(w*box[1])));
+ const y0=Math.max(0,Math.floor(h*box[2])),y1=Math.min(h,Math.max(y0+1,Math.floor(h*box[3])));
  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
   const i=(y*w+x)*4,r=data[i],g=data[i+1],b=data[i+2];
   const lum=(.2126*r+.7152*g+.0722*b)/255;
   const sat=(Math.max(r,g,b)-Math.min(r,g,b))/255;
-  if(lum>.93&&sat<.08)continue; // 흰 배경은 대표색에서 제외
+  if(lum>.94&&sat<.07)continue; // 흰 배경은 대표색에서 제외
   const key=((r>>5)<<6)|((g>>5)<<3)|(b>>5);
   let bk=buckets.get(key);
   if(!bk){bk={r:0,g:0,b:0,n:0,score:0};buckets.set(key,bk)}
-  bk.r+=r;bk.g+=g;bk.b+=b;bk.n++;bk.score+=weight(lum,sat,r,g,b)}
+  bk.r+=r;bk.g+=g;bk.b+=b;bk.n++;bk.score+=weight(lum,sat,r,g,b,x/w,y/h)}
  let best=null;
  buckets.forEach(bk=>{if(!best||bk.score>best.score)best=bk});
- return best?[best.r/best.n,best.g/best.n,best.b/best.n]:null}
-function analyzeMinimiPalette(img,mood){
+ return best&&best.score>0?[best.r/best.n,best.g/best.n,best.b/best.n]:null}
+function boxFraction(data,w,h,box,pred){
+ const x0=Math.max(0,Math.floor(w*box[0])),x1=Math.min(w,Math.max(x0+1,Math.floor(w*box[1])));
+ const y0=Math.max(0,Math.floor(h*box[2])),y1=Math.min(h,Math.max(y0+1,Math.floor(h*box[3])));
+ let hit=0,total=0;
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+  const i=(y*w+x)*4;total++;if(pred(data[i],data[i+1],data[i+2]))hit++}
+ return total?hit/total:0}
+function medianRgb(list){
+ if(!list.length)return null;
+ return [0,1,2].map(ch=>{const s=list.map(p=>p[ch]).sort((a,b)=>a-b);
+  return s[Math.floor(s.length/2)]})}
+function analyzeMinimiPixels(data,w,h,mood){
  const fallback=moodMinimiPalette(mood);
- const c=document.createElement("canvas");c.width=48;c.height=64;
+ const px=(x,y)=>{const i=(y*w+x)*4;return [data[i],data[i+1],data[i+2]]};
+ /* 1) 얼굴(피부) 위치·피부톤: 상단 중앙 피부 픽셀 군집 */
+ const skinPts=[];
+ for(let y=Math.floor(h*.02);y<h*.52;y++)for(let x=Math.floor(w*.20);x<w*.80;x++){
+  const [r,g,b]=px(x,y);
+  if(isSkinRgb(r,g,b))skinPts.push({x:x/w,y:y/h,rgb:[r,g,b]})}
+ let cx=.5,faceCy=.20,faceW=.20,faceTop=.08,faceBot=.30,skinRgb=hexRgb(fallback.skin);
+ if(skinPts.length>w*h*.004){
+  // 얼굴 중심 x: 상단 피부 픽셀 열 히스토그램(중앙 가중) 최빈 구간
+  const colScore=new Array(20).fill(0);
+  skinPts.filter(p=>p.y<.42).forEach(p=>{
+   colScore[Math.min(19,Math.floor(p.x*20))]+=(1-Math.abs(p.x-.5)*1.1)});
+  let bestCol=10;colScore.forEach((v,i)=>{if(v>colScore[bestCol])bestCol=i});
+  cx=(bestCol+.5)/20;
+  // 얼굴 군집만: 중심 근처 + 가장 위 피부 행부터 0.30 이내 (팔·다리 피부 제외)
+  const near=skinPts.filter(p=>Math.abs(p.x-cx)<.17);
+  const topY=near.length?Math.min(...near.map(p=>p.y)):.08;
+  const facePts=near.filter(p=>p.y<topY+.30);
+  const xs=facePts.map(p=>p.x).sort((a,b)=>a-b),ys=facePts.map(p=>p.y).sort((a,b)=>a-b);
+  const q=(arr,t)=>arr[Math.min(arr.length-1,Math.floor(arr.length*t))];
+  if(facePts.length>8){
+   cx=(q(xs,.16)+q(xs,.84))/2;faceCy=(q(ys,.14)+q(ys,.86))/2;
+   faceW=Math.max(.10,Math.min(.34,q(xs,.88)-q(xs,.12)));
+   faceTop=q(ys,.03);faceBot=q(ys,.97)}
+  // 중심부에 가까운 피부색만으로 피부톤을 정한다(머리카락·손 오염 방지)
+  const core=facePts.filter(p=>Math.abs(p.x-cx)<faceW*.42&&Math.abs(p.y-faceCy)<.11);
+  skinRgb=medianRgb((core.length>8?core:facePts).map(p=>p.rgb))||skinRgb}
+ const clamp01=v=>Math.max(0,Math.min(1,v));
+ /* 2) 머리 색: 얼굴 좌·우·위 인접 띠에서 피부/흰배경 제외 대표색 */
+ const hairBox=[cx-faceW*1.25,cx+faceW*1.25,Math.max(0,faceTop-.14),faceCy+.10];
+ const hairRgb=dominantRgb(data,w,h,hairBox,(lum,sat,r,g,b,fx,fy)=>{
+  if(isSkinRgb(r,g,b)&&sat<.38&&lum>.42)return 0; // 갈색·금발 머리는 피부로 보지 않는다
+  if(lum>.80&&sat<.20)return 0; // 밝은 배경/벽은 머리가 아니다
+  const dx=Math.abs(fx-cx);
+  const inStrip=(dx>faceW*.44&&dx<faceW*1.18)||(fy<faceTop+.015&&dx<faceW*.72);
+  if(!inStrip)return 0;
+  return .25+(1-lum)*1.7+sat*1.25})||hexRgb(fallback.hair);
+ const hairLike=(r,g,b)=>colorDist([r,g,b],hairRgb)<54&&
+  !(isSkinRgb(r,g,b)&&(Math.max(r,g,b)-Math.min(r,g,b))/255<.38&&
+    (.2126*r+.7152*g+.0722*b)/255>.42);
+ /* 3) 머리 길이: 얼굴 양옆 띠를 아래로 훑어 머리색이 이어지는 깊이 */
+ let hairReach=0;
+ const scanEnd=Math.min(.97,faceBot+.24); // 몸통에 가려지는 아래쪽은 판정에서 제외
+ for(let y0=faceCy;y0<scanEnd;y0+=.04){
+  const frac=Math.max(
+   boxFraction(data,w,h,[cx-faceW*1.05,cx-faceW*.46,y0,y0+.04],hairLike),
+   boxFraction(data,w,h,[cx+faceW*.46,cx+faceW*1.05,y0,y0+.04],hairLike));
+  if(frac>.15)hairReach=y0+.04-faceCy;else if(y0>faceCy+.09&&frac<.05)break}
+ // 똥머리/업스타일: 얼굴 위로 머리 뭉치가 높이 솟아 있는지
+ let hairTopY=faceTop;
+ for(let y=0;y<h*faceTop;y++){
+  let hit=0,total=0;
+  for(let x=Math.floor(w*(cx-faceW*.5));x<w*(cx+faceW*.5);x++){
+   total++;const [r,g,b]=px(x,y);if(hairLike(r,g,b))hit++}
+  if(total&&hit/total>.34){hairTopY=y/h;break}}
+ const hairStyle=faceTop-hairTopY>.095?"bun":
+  hairReach>.27?"long":hairReach>.16?"medium":"bob";
+ /* 4) 옷: 상의(얼굴 아래 몸통), 하의(그 아래), 다리·신발 구간 대표색 */
+ const torsoY0=clamp01(faceBot+.05),torsoY1=clamp01(Math.max(torsoY0+.10,faceBot+.30));
+ const lowerY0=torsoY1,lowerY1=clamp01(lowerY0+.24);
+ const notSkinHair=(r,g,b)=>(!isSkinRgb(r,g,b)||(r>170&&r-g>58))&&
+  colorDist([r,g,b],hairRgb)>46&&
+  !((.2126*r+.7152*g+.0722*b)/255>.80&&(Math.max(r,g,b)-Math.min(r,g,b))/255<.20);
+ const outfitRgb=dominantRgb(data,w,h,[cx-.21,cx+.21,torsoY0,torsoY1],
+  (lum,sat,r,g,b)=>notSkinHair(r,g,b)?.55+sat*1.4+(lum<.32?.22:0):0)||hexRgb(fallback.outfit);
+ // 흰 옷 감지: 몸통이 대부분 흰색이면 흰 옷
+ const whiteFrac=boxFraction(data,w,h,[cx-.17,cx+.17,torsoY0,torsoY1],
+  (r,g,b)=>r>232&&g>226&&b>214&&(Math.max(r,g,b)-Math.min(r,g,b))<26);
+ const topRgb=whiteFrac>.40?[247,242,234]:outfitRgb;
+ let lowerRgb=dominantRgb(data,w,h,[cx-.23,cx+.23,lowerY0,lowerY1],
+  (lum,sat,r,g,b)=>notSkinHair(r,g,b)?.5+sat*1.2:0);
+ const lowerWhite=boxFraction(data,w,h,[cx-.17,cx+.17,lowerY0,lowerY1],
+  (r,g,b)=>r>232&&g>226&&b>214&&(Math.max(r,g,b)-Math.min(r,g,b))<26);
+ if(lowerWhite>.38)lowerRgb=[247,242,234];
+ const legSkin=boxFraction(data,w,h,[cx-.15,cx+.15,clamp01(lowerY1),clamp01(lowerY1+.18)],
+  (r,g,b)=>isSkinRgb(r,g,b));
+ const outfitLike=(r,g,b)=>colorDist([r,g,b],topRgb)<72;
+ const widthAt=(y0,y1)=>{ // 해당 높이에서 옷색이 차지하는 가로 폭(플레어 판정)
+  let min=1,max=0,hit=0;
+  for(let y=Math.floor(h*y0);y<h*y1;y++)for(let x=0;x<w;x++){
+   const [r,g,b]=px(x,y);
+   if(outfitLike(r,g,b)){hit++;min=Math.min(min,x/w);max=Math.max(max,x/w)}}
+  return hit>6?max-min:0};
+ const torsoWidth=widthAt(torsoY0,torsoY1),lowerWidth=widthAt(lowerY0,lowerY1);
+ const twoTone=lowerRgb&&colorDist(lowerRgb,topRgb)>82;
+ const lowerOutfitFrac=boxFraction(data,w,h,[cx-.16,cx+.16,lowerY0,lowerY1],
+  (r,g,b)=>outfitLike(r,g,b));
+ let garment,bottomRgb;
+ if(!twoTone&&lowerWidth>torsoWidth*1.38&&legSkin>.10){garment="dress";bottomRgb=topRgb}
+ else if(!twoTone&&lowerOutfitFrac>.34){garment="coat";bottomRgb=topRgb}
+ else if(twoTone&&legSkin>.13){garment="top-skirt";bottomRgb=lowerRgb}
+ else if(twoTone){garment="top-pants";bottomRgb=lowerRgb}
+ else if(legSkin>.13){garment="dress";bottomRgb=topRgb}
+ else{garment="coat";bottomRgb=topRgb}
+ /* 5) 소매: 팔 위치(몸통 양옆)의 피부 비율 */
+ const armSkinU=Math.max(
+  boxFraction(data,w,h,[cx-.35,cx-.19,torsoY0,clamp01(torsoY0+.13)],(r,g,b)=>isSkinRgb(r,g,b)),
+  boxFraction(data,w,h,[cx+.19,cx+.35,torsoY0,clamp01(torsoY0+.13)],(r,g,b)=>isSkinRgb(r,g,b)));
+ const armSkinL=Math.max(
+  boxFraction(data,w,h,[cx-.35,cx-.19,clamp01(torsoY0+.15),torsoY1],(r,g,b)=>isSkinRgb(r,g,b)),
+  boxFraction(data,w,h,[cx+.19,cx+.35,clamp01(torsoY0+.15),torsoY1],(r,g,b)=>isSkinRgb(r,g,b)));
+ const sleeve=armSkinU>.22?"sleeveless":armSkinL>.20?"short":"long";
+ /* 6) 패턴: 몸통 색 분산과 행 단위 명암 교대(스트라이프) */
+ let mean=[0,0,0],n=0;const rowLum=[];
+ for(let y=Math.floor(h*torsoY0);y<h*torsoY1;y++){let s=0,c=0;
+  for(let x=Math.floor(w*(cx-.17));x<w*(cx+.17);x++){
+   const rgb=px(x,y);mean=mean.map((v,i)=>v+rgb[i]);n++;
+   s+=(rgb[0]+rgb[1]+rgb[2])/3;c++}
+  if(c)rowLum.push(s/c)}
+ mean=mean.map(v=>v/Math.max(1,n));
+ let variance=0;
+ for(let y=Math.floor(h*torsoY0);y<h*torsoY1;y++)
+  for(let x=Math.floor(w*(cx-.17));x<w*(cx+.17);x++)
+   variance+=Math.pow(colorDist(px(x,y),mean),2);
+ variance=Math.sqrt(variance/Math.max(1,n));
+ const sortedLum=[...rowLum].sort((a,b)=>a-b);
+ const medLum=sortedLum.length?sortedLum[Math.floor(sortedLum.length/2)]:0;
+ let alternations=0,lastSign=0;
+ rowLum.forEach(v=>{const d=v-medLum;
+  if(Math.abs(d)>13){const sign=d>0?1:-1;
+   if(lastSign&&sign!==lastSign)alternations++;lastSign=sign}});
+ const pattern=alternations>=4?"stripe":variance>58?"dots":"plain";
+ const patternRgb=dominantRgb(data,w,h,[cx-.19,cx+.19,torsoY0,torsoY1],
+  (lum,sat,r,g,b)=>colorDist([r,g,b],topRgb)>86&&notSkinHair(r,g,b)?1+sat:0);
+ /* 7) 포인트 색·가방 위치·신발·입술 */
+ const farFrom=(rgb,target,dist)=>colorDist(rgb,target)>dist;
+ const accentRgb=dominantRgb(data,w,h,[.05,.95,.05,.97],
+  (lum,sat,r,g,b)=>sat>.20&&lum>.10&&lum<.88&&farFrom([r,g,b],topRgb,74)&&
+   farFrom([r,g,b],hairRgb,54)&&!isSkinRgb(r,g,b)?(sat-.16)*(sat-.16)*6:0);
+ const accent=accentRgb&&farFrom(accentRgb,topRgb,56)?accentRgb:hexRgb(fallback.accent);
+ let bagSide=0,bagScore=[0,0];
+ for(let y=Math.floor(h*torsoY0);y<h*lowerY1;y++)for(let x=0;x<w;x++){
+  const rgb=px(x,y);
+  if(colorDist(rgb,accent)<64&&Math.abs(x/w-cx)>.20)
+   bagScore[x/w<cx?0:1]++}
+ if(Math.max(bagScore[0],bagScore[1])>w*h*.004)
+  bagSide=bagScore[0]>bagScore[1]?-1:1;
+ const shoeRgb=dominantRgb(data,w,h,[cx-.14,cx+.14,.915,.995],
+  (lum,sat,r,g,b)=>!(isSkinRgb(r,g,b)&&lum>.5)&&!(lum>.80&&sat<.20)
+   ?.35+sat*1.4+(lum<.32?.85:0):0);
+ const lipPts=[];
+ for(let y=Math.floor(h*(faceCy+.045));y<h*(faceBot+.01);y++)
+  for(let x=Math.floor(w*(cx-faceW*.26));x<w*(cx+faceW*.26);x++){
+   const [r,g,b]=px(x,y);
+   if(r>120&&r-g>55&&r-b>40&&g<135)lipPts.push([r,g,b])}
+ const lipRgb=lipPts.length>3?medianRgb(lipPts):[198,91,91];
+ return finishPalette({hair:rgbHex(hairRgb),outfit:rgbHex(topRgb),accent:rgbHex(accent),
+  bottom:rgbHex(bottomRgb),bg:fallback.bg,skin:rgbHex(skinRgb),
+  shoes:shoeRgb?rgbHex(shoeRgb):rgbHex(accent),lip:rgbHex(lipRgb),
+  hairStyle,garment,sleeve,pattern,
+  patternColor:patternRgb?rgbHex(patternRgb):"#ffffff",bagSide,fromPhoto:true})}
+function analyzeMinimiPalette(img,mood){
+ const c=document.createElement("canvas");c.width=96;c.height=128;
  const x=c.getContext("2d");
- // 지면 표시와 같은 상단 기준 3:4 크롭으로 색을 읽는다
- let sw=img.width,sh=img.height,sx=0;
- if(sw/sh>3/4){sw=Math.round(sh*3/4);sx=Math.round((img.width-sw)/2)}
- else sh=Math.round(sw*4/3);
- x.drawImage(img,sx,0,sw,sh,0,0,48,64);
- const data=x.getImageData(0,0,48,64).data;
- // 머리: 상단 중앙의 어둡고 선명한 색, 옷: 하단 중앙의 대표색, 포인트: 전체에서 가장 선명한 색
- const hair=dominantRgb(data,48,64,[.32,.68,.02,.26],(lum,sat)=>(1.15-lum)*(.75+sat));
- let outfit=dominantRgb(data,48,64,[.22,.78,.54,.96],(lum,sat)=>.55+sat*1.5+(lum<.3?.25:0));
- // 하단 중앙이 대부분 흰색이면 흰 옷으로 본다
- let white=0,total=0;
- for(let yy=36;yy<62;yy++)for(let xx=12;xx<36;xx++){
-  const i=(yy*48+xx)*4,r=data[i],g=data[i+1],b=data[i+2];total++;
-  if(r>235&&g>230&&b>220&&(Math.max(r,g,b)-Math.min(r,g,b))<24)white++}
- if(total&&white/total>.38)outfit=[247,242,234];
- // 포인트 색은 머리·옷 색과 겹치지 않는 선명한 색으로 고른다
- const farFrom=(rgb,target,dist)=>!target||
-  Math.hypot(rgb[0]-target[0],rgb[1]-target[1],rgb[2]-target[2])>dist;
- const accent=dominantRgb(data,48,64,[.06,.94,.04,.96],
-  (lum,sat,r,g,b)=>farFrom([r,g,b],outfit,72)&&farFrom([r,g,b],hair,52)
-   ?sat*sat*4+(lum>.15&&lum<.85?.05:0):0);
- const accentRgb=accent&&outfit&&
-  Math.hypot(accent[0]-outfit[0],accent[1]-outfit[1],accent[2]-outfit[2])>56
-  ?accent:hexRgb(fallback.accent);
- return {hair:hair?rgbHex(hair):fallback.hair,
-  outfit:outfit?rgbHex(outfit):fallback.outfit,
-  accent:rgbHex(accentRgb),
-  pants:outfit?rgbHex(shadeRgb(outfit,.52)):fallback.pants,
-  bg:fallback.bg,skin:fallback.skin,fromPhoto:true}}
+ // 사진 전체를 분석한다(클로즈업·전신 모두 얼굴 위치를 먼저 찾기 때문)
+ x.drawImage(img,0,0,96,128);
+ return analyzeMinimiPixels(x.getImageData(0,0,96,128).data,96,128,mood)}
 const minimiCache=new Map(),minimiPending=new Set();
+let minimiSeq=0;
 function minimiKey(src){let h=5381;const step=Math.max(1,Math.floor(src.length/600));
  for(let i=0;i<src.length;i+=step)h=((h*33)^src.charCodeAt(i))>>>0;
  return src.length+":"+h.toString(36)}
@@ -567,64 +723,166 @@ function queueMinimiPalette(src,mood){
   try{pal=analyzeMinimiPalette(img,mood)}catch(e){pal=null}
   minimiCache.set(key,pal);
   if(pal)document.querySelectorAll('.minimi[data-minimi-key="'+key+'"]').forEach(el=>{
-   el.innerHTML=minimiSvg(pal,el.dataset.mood||mood,+el.dataset.seed||0)})};
+   el.innerHTML=minimiSvg(pal,el.dataset.mood||mood,+el.dataset.seed||0,el.dataset.pose||"")})};
  img.onerror=()=>{minimiPending.delete(key);minimiCache.set(key,null)};
  img.src=src}
-function minimiAccessory(mood,pal){
- if(mood==="city"||mood==="a")return `<g><rect x="84" y="98" width="25" height="18" rx="4" fill="#22252b"/>
-  <rect x="92" y="93" width="9" height="6" rx="2" fill="#22252b"/>
-  <circle cx="96.5" cy="107" r="6" fill="#fff"/><circle cx="96.5" cy="107" r="3.6" fill="${pal.accent}"/></g>`;
- if(mood==="cafe")return `<g><path d="M88 99h18l-2.5 17h-13z" fill="#fff"/>
-  <path d="M89.5 106h15l-1 7h-13z" fill="${pal.accent}"/>
-  <path d="M93 94c-2-3 2-4 0-7M101 94c-2-3 2-4 0-7" fill="none" stroke="#b9a48c" stroke-width="2.4" stroke-linecap="round"/></g>`;
- if(mood==="spring")return `<g><path d="M94 116C93 106 93 100 94 92" fill="none" stroke="#5d8a4c" stroke-width="3" stroke-linecap="round"/>
-  ${[0,72,144,216,288].map(a=>`<circle cx="${94+7*Math.cos(a*Math.PI/180)}" cy="${86+7*Math.sin(a*Math.PI/180)}" r="6" fill="#ffb7cf"/>`).join("")}
-  <circle cx="94" cy="86" r="4.5" fill="#ffd166"/></g>`;
- if(mood==="autumn")return `<g transform="rotate(28 96 102)"><path d="M96 84C108 94 106 110 96 120C86 110 84 94 96 84Z" fill="#c47b3a"/>
-  <path d="M96 88v28" stroke="#6f3f1d" stroke-width="2.4" stroke-linecap="round"/></g>`;
+function minimiPose(caption,mood,pal){
+ const t=String(caption||"").toLowerCase();
+ if(/앉|sitting|카페|커피|cafe|coffee/.test(t)||mood==="cafe")return "coffee";
+ if(/걷|산책|walk|거리|street|골목|ddp/.test(t)||mood==="city")return "walk";
+ if(/돌|회전|twirl|춤|dance/.test(t)||(mood==="sea"&&pal.garment==="dress"))return "twirl";
+ if(/밤|별|night|노을|sunset|겨울|눈|snow/.test(t)||mood==="night"||mood==="sunset")return "wave";
+ if(/꽃|봄|spring|flower/.test(t)||mood==="spring")return "flower";
+ return "hip"}
+function minimiAccessory(mood,pal,pose){
+ if(pose==="coffee"||mood==="cafe")return `<g><path d="M104 108h19l-2.6 18h-13.8z" fill="#fff" stroke="rgba(90,60,30,.25)"/>
+  <path d="M105.6 115h15.8l-1.1 8h-13.6z" fill="${pal.accent}"/>
+  <path d="M109 102c-2.4-3.4 2.4-4.6 0-8M117 102c-2.4-3.4 2.4-4.6 0-8" fill="none" stroke="#b9a48c" stroke-width="2.4" stroke-linecap="round"/></g>`;
+ if(pose==="flower"||mood==="spring")return `<g><path d="M112 128C111 117 111 110 112 101" fill="none" stroke="#5d8a4c" stroke-width="3" stroke-linecap="round"/>
+  ${[0,72,144,216,288].map(a=>`<circle cx="${(112+7.5*Math.cos(a*Math.PI/180)).toFixed(1)}" cy="${(94+7.5*Math.sin(a*Math.PI/180)).toFixed(1)}" r="6.4" fill="#ffb7cf"/>`).join("")}
+  <circle cx="112" cy="94" r="4.6" fill="#ffd166"/></g>`;
+ if(mood==="autumn")return `<g transform="rotate(28 113 112)"><path d="M113 93C126 104 124 121 113 132C102 121 100 104 113 93Z" fill="#c47b3a"/>
+  <path d="M113 98v29" stroke="#6f3f1d" stroke-width="2.4" stroke-linecap="round"/></g>`;
  if(mood==="winter")return `<g stroke="#7fb2d9" stroke-width="3" stroke-linecap="round">
-  <path d="M96 86v28M84 93l24 14M108 93L84 107M96 86l-5 6M96 86l5 6M96 114l-5-6M96 114l5-6"/></g>`;
- if(mood==="night"||mood==="sunset")return `<g><path d="M92 116l8-18" stroke="#8a6d3b" stroke-width="3.4" stroke-linecap="round"/>
-  <path d="M101 78l3.2 7.2 7.8.8-5.8 5.3 1.6 7.7-6.8-3.9-6.8 3.9 1.6-7.7-5.8-5.3 7.8-.8z" fill="#ffd166" stroke="#e0a83c" stroke-width="1.6"/></g>`;
- if(mood==="sea")return `<g><path d="M84 104c6-8 18-8 24 0c-6 8-18 8-24 0Z" fill="#fff"/>
-  <path d="M88 104c4-4 12-4 16 0M92 99v10M100 99v10" fill="none" stroke="${pal.accent}" stroke-width="2.2" stroke-linecap="round"/></g>`;
- return `<path d="M96 116c-11-8-15-13-15-19a8 8 0 0 1 15-3a8 8 0 0 1 15 3c0 6-4 11-15 19Z" fill="${pal.accent}"/>`}
-function minimiSvg(pal,mood,seed){
- const rnd=rngOf((seed||0)+4242);
- const hairStyle=Math.floor(rnd()*3); // 0 단발 1 똥머리 2 긴머리
- const backHair=hairStyle===2
-  ?`<path d="M27 52C27 26 42 14 60 14C78 14 93 26 93 52L95 96C86 88 84 76 84 62L36 62C36 76 34 88 25 96Z" fill="${pal.hair}"/>`
-  :`<rect x="28" y="15" width="64" height="${hairStyle===1?52:64}" rx="30" fill="${pal.hair}"/>`;
- const bun=hairStyle===1?`<circle cx="60" cy="15" r="13" fill="${pal.hair}"/>
-  <circle cx="50" cy="10" r="5" fill="${pal.accent}"/><circle cx="70" cy="10" r="5" fill="${pal.accent}"/>
-  <circle cx="60" cy="12" r="4" fill="#fff"/>`:"";
- return `<svg viewBox="0 0 120 160" aria-hidden="true" focusable="false">
- <path d="M60 5C88 3 108 23 107 53C106 81 113 107 95 132C79 154 42 155 26 135C10 115 14 87 13 56C12 27 33 7 60 5Z"
-  fill="${pal.bg}" fill-opacity=".94" stroke="#ffffff" stroke-width="5"/>
- <ellipse cx="60" cy="147" rx="32" ry="6.5" fill="rgba(0,0,0,.20)"/>
- ${backHair}${bun}
- <path d="M40 84C30 92 25 101 24 110" fill="none" stroke="${pal.skin}" stroke-width="9" stroke-linecap="round"/>
- <path d="M80 84C88 90 92 96 94 103" fill="none" stroke="${pal.skin}" stroke-width="9" stroke-linecap="round"/>
- <rect x="46" y="120" width="10" height="22" rx="5" fill="${pal.skin}"/>
- <rect x="64" y="120" width="10" height="22" rx="5" fill="${pal.skin}"/>
- <ellipse cx="49" cy="144" rx="10" ry="5.5" fill="${pal.accent}"/>
- <ellipse cx="71" cy="144" rx="10" ry="5.5" fill="${pal.accent}"/>
- <path d="M42 76L78 76L89 122Q60 133 31 122Z" fill="${pal.outfit}"/>
- <path d="M50 76L60 88L70 76L64 76L60 81L56 76Z" fill="#ffffff"/>
- <rect x="39" y="101" width="42" height="7.5" rx="3.75" fill="${pal.accent}"/>
- <circle cx="60" cy="95" r="2.6" fill="#ffffff" fill-opacity=".85"/>
- <circle cx="39" cy="82" r="9" fill="${pal.outfit}"/><circle cx="81" cy="82" r="9" fill="${pal.outfit}"/>
- <rect x="54" y="66" width="12" height="13" rx="5" fill="${pal.skin}"/>
- <circle cx="60" cy="47" r="27" fill="${pal.skin}"/>
- <path d="M33 47C34 26 46 18 60 18C75 18 87 27 87 47C79 35 70 39 60 35C49 39 41 35 33 47Z" fill="${pal.hair}"/>
- <circle cx="41" cy="31" r="4.6" fill="${pal.accent}"/><circle cx="79" cy="31" r="4.6" fill="${pal.accent}"/>
- <ellipse cx="50" cy="51" rx="3.1" ry="4.2" fill="#2b211d"/><ellipse cx="70" cy="51" rx="3.1" ry="4.2" fill="#2b211d"/>
- <circle cx="51.2" cy="49.4" r="1.1" fill="#fff"/><circle cx="71.2" cy="49.4" r="1.1" fill="#fff"/>
- <path d="M45 44q5-3 10 0M65 44q5-3 10 0" fill="none" stroke="${pal.hair}" stroke-width="2.2" stroke-linecap="round"/>
- <path d="M54 60q6 5 12 0" fill="none" stroke="#b45a4a" stroke-width="2.6" stroke-linecap="round"/>
- <ellipse cx="42" cy="59" rx="5.5" ry="3.4" fill="#ff9eb5" fill-opacity=".65"/>
- <ellipse cx="78" cy="59" rx="5.5" ry="3.4" fill="#ff9eb5" fill-opacity=".65"/>
- ${minimiAccessory(mood,pal)}
+  <path d="M113 94v30M100 101l26 15M126 101l-26 15M113 94l-5.5 6.5M113 94l5.5 6.5M113 124l-5.5-6.5M113 124l5.5-6.5"/></g>`;
+ if(pose==="wave"||mood==="night"||mood==="sunset")return `<g><path d="M108 128l9-20" stroke="#8a6d3b" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M118 84l3.4 7.7 8.4.9-6.2 5.7 1.7 8.3-7.3-4.2-7.3 4.2 1.7-8.3-6.2-5.7 8.4-.9z" fill="#ffd166" stroke="#e0a83c" stroke-width="1.6"/></g>`;
+ if(mood==="sea")return `<g><path d="M100 114c6.5-8.5 19.5-8.5 26 0c-6.5 8.5-19.5 8.5-26 0Z" fill="#fff"/>
+  <path d="M104.5 114c4.3-4.3 12.7-4.3 17 0M109 108.5v11M117 108.5v11" fill="none" stroke="${pal.accent}" stroke-width="2.2" stroke-linecap="round"/></g>`;
+ if(pose==="walk"||mood==="city"||mood==="a")return `<g><rect x="101" y="108" width="24" height="17" rx="4" fill="#22252b"/>
+  <rect x="108.5" y="103" width="9" height="6" rx="2" fill="#22252b"/>
+  <circle cx="113" cy="116.5" r="5.6" fill="#fff"/><circle cx="113" cy="116.5" r="3.3" fill="${pal.accent}"/>
+  <circle cx="121" cy="112" r="1.5" fill="#ffd166"/></g>`;
+ return `<path d="M113 128c-11.5-8.5-15.8-13.8-15.8-20.2a8.4 8.4 0 0 1 15.8-3.2a8.4 8.4 0 0 1 15.8 3.2c0 6.4-4.3 11.7-15.8 20.2Z" fill="${pal.accent}"/>`}
+function minimiSvg(pal,mood,seed,pose){
+ pal=finishPalette({...pal});
+ pose=pose||minimiPose("",mood,pal);
+ const uid="mm"+(++minimiSeq)+"_"+Math.abs(seed||0);
+ const outline='stroke="rgba(74,48,32,.20)" stroke-width="1.6" stroke-linejoin="round"';
+ /* 뒷머리: 사진에서 추정한 길이를 그대로 반영 */
+ const backHair={
+  long:`<path d="M34 58C30 30 47 15 70 15C93 15 110 30 106 58C108 86 112 108 104 128C96 116 94 98 95 78L45 78C46 98 44 116 36 128C28 108 32 86 34 58Z" fill="url(#${uid}hair)" ${outline}/>
+   <path d="M42 44C40 72 41 98 45 118M98 44C100 72 99 98 95 118" fill="none" stroke="${pal.hairLight}" stroke-width="2.4" stroke-linecap="round" opacity=".65"/>`,
+  medium:`<path d="M35 56C32 30 48 15 70 15C92 15 108 30 105 56C107 76 108 90 102 102C95 92 94 80 94 70L46 70C46 80 45 92 38 102C32 90 33 76 35 56Z" fill="url(#${uid}hair)" ${outline}/>
+   <path d="M43 42C42 62 43 80 46 94M97 42C98 62 97 80 94 94" fill="none" stroke="${pal.hairLight}" stroke-width="2.4" stroke-linecap="round" opacity=".65"/>`,
+  bob:`<path d="M36 54C34 30 49 15 70 15C91 15 106 30 104 54C105 68 104 78 99 86C94 76 93 68 93 62L47 62C47 68 46 76 41 86C36 78 35 68 36 54Z" fill="url(#${uid}hair)" ${outline}/>`,
+  bun:`<path d="M38 52C37 31 50 17 70 17C90 17 103 31 102 52C102 62 100 70 96 77C93 68 92 62 92 58L48 58C48 62 47 68 44 77C40 70 38 62 38 52Z" fill="url(#${uid}hair)" ${outline}/>
+   <circle cx="70" cy="14" r="14" fill="url(#${uid}hair)" ${outline}/>
+   <path d="M60 8q10-6 20 0M58 15q12-7 24 0" fill="none" stroke="${pal.hairLight}" stroke-width="2.2" stroke-linecap="round" opacity=".7"/>
+   <circle cx="57" cy="20" r="4.6" fill="${pal.accent}"/><circle cx="83" cy="20" r="4.6" fill="${pal.accent}"/>`
+ }[pal.hairStyle]||"";
+ /* 다리·신발: 포즈별 스텝 */
+ const legs=pose==="walk"
+  ?`<path d="M61 132l-9 26" stroke="${pal.skin}" stroke-width="10" stroke-linecap="round"/>
+    <path d="M79 132l11 22" stroke="${pal.skin}" stroke-width="10" stroke-linecap="round"/>
+    <path d="M40 160q11-6 19-1l-1 6H41zM86 156q12-3 17 3l-3 6H86z" fill="${pal.shoes}" ${outline}/>`
+  :pose==="twirl"
+  ?`<path d="M62 132l-4 27" stroke="${pal.skin}" stroke-width="10" stroke-linecap="round"/>
+    <path d="M79 132l15 17" stroke="${pal.skin}" stroke-width="10" stroke-linecap="round"/>
+    <path d="M46 161q11-5 18 0l-1 6H47zM90 151q11 1 15 7l-5 5-12-6z" fill="${pal.shoes}" ${outline}/>`
+  :`<path d="M61 132l-3 27M79 132l3 27" stroke="${pal.skin}" stroke-width="10" stroke-linecap="round"/>
+    <path d="M45 161q11-5 19 0l-1 6H46zM76 161q11-5 19 0l-1 6H77z" fill="${pal.shoes}" ${outline}/>`;
+ const pants=pal.garment==="top-pants"
+  ?`<path d="M50 112h40l4 34H80l-7-26-7 26H52z" fill="url(#${uid}bottom)" ${outline}/>
+    <path d="M59 118l-2 24M81 118l2 24" stroke="${pal.bottomDark}" stroke-width="2" opacity=".55"/>
+    <path d="M52 141h14M80 141h14" stroke="${pal.bottomLight}" stroke-width="3.4"/>`:"";
+ /* 몸통·하의: 사진에서 추정한 옷 형태 */
+ const patternFill=pal.pattern==="stripe"
+  ?`<path d="M48 88h44M46 98h48M45 108h50" stroke="${pal.patternColor}" stroke-width="4" opacity=".75"/>`
+  :pal.pattern==="dots"
+  ?`<g fill="${pal.patternColor}" opacity=".8"><circle cx="56" cy="92" r="2.6"/><circle cx="70" cy="99" r="2.6"/><circle cx="84" cy="92" r="2.6"/><circle cx="62" cy="108" r="2.6"/><circle cx="78" cy="108" r="2.6"/></g>`:"";
+ const torsoTop=`<path d="M49 80C56 75 84 75 91 80L95 114C82 120 58 120 45 114Z" fill="url(#${uid}outfit)" ${outline}/>${patternFill}
+  <path d="M58 78l12 13 12-13-6-1-6 6-6-6z" fill="#ffffff" opacity=".92"/>`;
+ const garment={
+  dress:`<path d="M49 80C56 75 84 75 91 80L96 106C106 122 112 134 114 144C92 154 48 154 26 144C28 134 34 122 44 106Z" fill="url(#${uid}outfit)" ${outline}/>
+   ${patternFill}
+   <path d="M52 112C48 124 44 134 40 143M70 114v34M88 112C92 124 96 134 100 143" fill="none" stroke="${pal.outfitDark}" stroke-width="2.2" opacity=".5"/>
+   <path d="M58 78l12 13 12-13-6-1-6 6-6-6z" fill="#ffffff" opacity=".92"/>
+   <rect x="46" y="104" width="48" height="6" rx="3" fill="${pal.accent}"/>
+   <circle cx="70" cy="107" r="3" fill="#fff"/>`,
+  coat:`<path d="M49 80C56 75 84 75 91 80L99 146C84 152 56 152 41 146Z" fill="url(#${uid}outfit)" ${outline}/>
+   ${patternFill}
+   <path d="M58 78l12 20 12-20-7 0-5 8-5-8z" fill="${pal.outfitLight}"/>
+   <path d="M70 98v48" stroke="${pal.outfitDark}" stroke-width="2.4" opacity=".6"/>
+   <circle cx="76" cy="110" r="2.5" fill="${pal.accent}"/><circle cx="76" cy="122" r="2.5" fill="${pal.accent}"/><circle cx="76" cy="134" r="2.5" fill="${pal.accent}"/>
+   <rect x="46" y="117" width="48" height="6" rx="3" fill="${pal.accent}" opacity=".92"/>`,
+  "top-skirt":`${torsoTop}
+   <path d="M46 112h48l13 32C88 152 52 152 33 144Z" fill="url(#${uid}bottom)" ${outline}/>
+   <path d="M56 116l-6 27M70 117v29M84 116l6 27" fill="none" stroke="${pal.bottomDark}" stroke-width="2.2" opacity=".5"/>
+   <rect x="46" y="109" width="48" height="6" rx="3" fill="${pal.accent}"/>`,
+  "top-pants":`${torsoTop}<rect x="46" y="109" width="48" height="6" rx="3" fill="${pal.accent}"/>`
+ }[pal.garment]||torsoTop;
+ /* 팔·소매: 포즈와 소매 길이를 함께 반영 */
+ const sleeveColor=pal.sleeve==="sleeveless"?pal.skin:pal.outfit;
+ const armL=pose==="hip"
+  ?`<path d="M50 86C38 92 32 102 36 113" fill="none" stroke="${sleeveColor}" stroke-width="10.5" stroke-linecap="round"/>
+    <path d="M36 113C42 108 47 106 52 107" fill="none" stroke="${pal.skin}" stroke-width="8.5" stroke-linecap="round"/>`
+  :`<path d="M50 86C39 94 34 105 35 116" fill="none" stroke="${sleeveColor}" stroke-width="10.5" stroke-linecap="round"/>
+    <circle cx="35" cy="119" r="5.4" fill="${pal.skin}"/>`;
+ const armR=pose==="wave"
+  ?`<path d="M90 86C101 78 107 66 108 52" fill="none" stroke="${sleeveColor}" stroke-width="10.5" stroke-linecap="round"/>
+    <circle cx="108" cy="48" r="6" fill="${pal.skin}"/>
+    <path d="M104 42l-3-6M109 41l0-7M114 43l4-6" stroke="${pal.skin}" stroke-width="3.4" stroke-linecap="round"/>`
+  :pose==="twirl"
+  ?`<path d="M90 86C102 90 110 98 113 108" fill="none" stroke="${sleeveColor}" stroke-width="10.5" stroke-linecap="round"/>
+    <circle cx="114" cy="111" r="5.4" fill="${pal.skin}"/>`
+  :`<path d="M90 86C100 93 106 102 109 111" fill="none" stroke="${sleeveColor}" stroke-width="10.5" stroke-linecap="round"/>
+    <circle cx="110" cy="114" r="5.4" fill="${pal.skin}"/>`;
+ const puff=pal.sleeve==="short"
+  ?`<ellipse cx="48" cy="84" rx="10" ry="8" fill="url(#${uid}outfit)" ${outline}/><ellipse cx="92" cy="84" rx="10" ry="8" fill="url(#${uid}outfit)" ${outline}/>`
+  :pal.sleeve==="sleeveless"
+  ?`<path d="M47 79l7-3 3 9-8 2zM93 79l-7-3-3 9 8 2z" fill="${pal.outfit}"/>`:"";
+ const bag=pal.bagSide?`<g><path d="M${pal.bagSide<0?52:88} 82L${pal.bagSide<0?30:110} 122" stroke="${pal.accent}" stroke-width="2.8"/>
+   <rect x="${pal.bagSide<0?17:104}" y="119" width="25" height="20" rx="5" fill="${pal.accent}" ${outline}/>
+   <path d="M${pal.bagSide<0?17:104} 127h25" stroke="rgba(255,255,255,.75)" stroke-width="2.4"/>
+   <circle cx="${pal.bagSide<0?29.5:116.5}" cy="127" r="2.6" fill="#fff"/></g>`:"";
+ return `<svg viewBox="0 0 140 180" aria-hidden="true" focusable="false">
+ <defs>
+  <linearGradient id="${uid}hair" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="${pal.hairLight}"/><stop offset=".38" stop-color="${pal.hair}"/>
+   <stop offset="1" stop-color="${pal.hairDark}"/></linearGradient>
+  <linearGradient id="${uid}outfit" x1="0" y1="0" x2="1" y2="1">
+   <stop offset="0" stop-color="${pal.outfitLight}"/><stop offset=".45" stop-color="${pal.outfit}"/>
+   <stop offset="1" stop-color="${pal.outfitDark}"/></linearGradient>
+  <linearGradient id="${uid}bottom" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="${pal.bottomLight}"/><stop offset="1" stop-color="${pal.bottomDark}"/></linearGradient>
+  <radialGradient id="${uid}bg" cx=".5" cy=".34" r=".85">
+   <stop offset="0" stop-color="#ffffff"/><stop offset=".62" stop-color="${pal.bg}"/>
+   <stop offset="1" stop-color="${pal.accent}" stop-opacity=".38"/></radialGradient>
+ </defs>
+ <path d="M70 4C102 2 126 25 125 58C124 90 132 118 112 146C94 172 48 174 29 151C11 129 15 98 14 62C13 29 38 6 70 4Z"
+  fill="url(#${uid}bg)" fill-opacity=".96" stroke="#ffffff" stroke-width="5.5"/>
+ <g fill="${pal.accent}" opacity=".8">
+  <path d="M24 42l1.8 4.6L30 48l-4.2 1.5L24 54l-1.8-4.5L18 48l4.2-1.4z"/>
+  <path d="M116 34l1.5 3.8 3.6 1.2-3.6 1.3L116 44l-1.5-3.7L111 39l3.5-1.2z"/>
+  <circle cx="27" cy="92" r="2.4"/><circle cx="115" cy="82" r="2.4"/></g>
+ <ellipse cx="70" cy="167" rx="38" ry="7" fill="rgba(0,0,0,.20)"/>
+ ${backHair}
+ ${legs}${pants}
+ ${garment}${puff}${armL}${armR}${bag}
+ <rect x="63" y="70" width="14" height="15" rx="6" fill="${pal.skinShadow}"/>
+ <ellipse cx="42" cy="55" rx="6" ry="8" fill="${pal.skin}"/>
+ <ellipse cx="98" cy="55" rx="6" ry="8" fill="${pal.skin}"/>
+ <circle cx="41" cy="65" r="2.6" fill="${pal.accent}"/><circle cx="99" cy="65" r="2.6" fill="${pal.accent}"/>
+ <path d="M70 22C88 22 99 36 98 54C97 70 86 84 70 84C54 84 43 70 42 54C41 36 52 22 70 22Z"
+  fill="${pal.skin}" ${outline}/>
+ <path d="M41 52C40 30 53 18 70 18C87 18 100 30 99 52C92 38 82 34 70 38C58 34 48 38 41 52Z" fill="url(#${uid}hair)"/>
+ <path d="M50 30C58 25 64 24.5 69 26.5" fill="none" stroke="${pal.hairLight}" stroke-width="2.2" stroke-linecap="round" opacity=".5"/>
+ <path d="M44 48C43.5 58 45 67 47.5 74M96 48C96.5 58 95 67 92.5 74" fill="none" stroke="${pal.hair}" stroke-width="4" stroke-linecap="round" opacity=".92"/>
+ <path d="M52 49q6.5-3.4 12.5-1M75.5 48q6-2.4 12.5 1" fill="none" stroke="${pal.hair}" stroke-width="2.2" stroke-linecap="round" opacity=".85"/>
+ <ellipse cx="58.5" cy="57" rx="4.6" ry="6" fill="#fff"/>
+ <ellipse cx="81.5" cy="57" rx="4.6" ry="6" fill="#fff"/>
+ <circle cx="58.5" cy="57.6" r="3.5" fill="#4a2c20"/><circle cx="81.5" cy="57.6" r="3.5" fill="#4a2c20"/>
+ <circle cx="58.5" cy="57.8" r="1.8" fill="#17100d"/><circle cx="81.5" cy="57.8" r="1.8" fill="#17100d"/>
+ <circle cx="59.8" cy="55.8" r="1.25" fill="#fff"/><circle cx="82.8" cy="55.8" r="1.25" fill="#fff"/>
+ <path d="M53 53q5.5-4 11 0M76 53q5.5-4 11 0" fill="none" stroke="#2b211d" stroke-width="2.4" stroke-linecap="round"/>
+ <path d="M53 53l-3-2.4M87 53l3-2.4" stroke="#2b211d" stroke-width="2.2" stroke-linecap="round"/>
+ <path d="M70 60q2.4 4-.6 6.4" fill="none" stroke="${pal.skinShadow}" stroke-width="2" stroke-linecap="round"/>
+ <path d="M62 72q8 6 16 0q-3.4 6.4-8 6.4T62 72Z" fill="${pal.lip}"/>
+ <path d="M64.5 72.4q5.5 3.2 11 0" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" opacity=".85"/>
+ <ellipse cx="50" cy="67" rx="6.4" ry="3.8" fill="#ff9eb5" fill-opacity=".58"/>
+ <ellipse cx="90" cy="67" rx="6.4" ry="3.8" fill="#ff9eb5" fill-opacity=".58"/>
+ ${pose==="wave"?"":minimiAccessory(mood,pal,pose)}
  </svg>`}
 function minimiSide(pg,seed){
  // 보조 사진·생성 타일이 덜 차지한 하단 모서리를 고른다(빈공간 소품)
@@ -643,9 +901,12 @@ function minimiHtml(pg,mood,seed,side){
  const cached=minimiCache.get(key);
  const pal=cached||moodMinimiPalette(mood);
  if(cached===undefined)queueMinimiPalette(p.src,mood);
- const rot=Math.round(rngOf(seed+99)()*6-3);
- return `<div class="minimi ${side}" data-minimi-key="${key}" data-mood="${esc(mood)}" data-seed="${seed}"
-  style="transform:rotate(${rot}deg)" role="img" aria-label="선택 사진 색감으로 만든 미니미 소품">${minimiSvg(pal,mood,seed)}</div>`}
+ const caption=pg.group?pg.group.caption:"";
+ const pose=minimiPose(caption,mood,pal);
+ const rot=Math.round(rngOf(seed+99)()*4-2);
+ return `<div class="minimi ${side}" data-minimi-key="${key}" data-mood="${esc(mood)}" data-seed="${seed}" data-pose="${pose}"
+  style="transform:rotate(${rot}deg)" role="img" aria-label="선택 사진 인물의 특징으로 만든 미니미 소품">${minimiSvg(pal,mood,seed,pose)}</div>`}
+
 
 /* 레이어 배치 생성: 1~4장, 크기 랜덤, 살짝 겹침. 보조 사진은 하단 모서리에만(얼굴 보호). */
 function makeLayers(group){
@@ -700,7 +961,7 @@ function collageHtml(pg){
   const p=layerPhoto(pg,L);
   return `<div class="layer${L.main?" main":""}" style="left:${L.x}%;top:${L.y}%;width:${L.w}%;height:${L.h}%;transform:rotate(${L.r}deg);z-index:${i+1}"><img src="${esc(p.src)}" alt=""></div>`;
  }).join("");
- // 인물 미니미 소품: 선택 사진 색감으로 만들어 하단 빈 모서리에만 배치(얼굴 영역 침범 금지)
+ // 인물 미니미 소품: 선택 사진 인물의 특징으로 만들어 하단 빈 모서리에만 배치(얼굴 영역 침범 금지)
  const side=minimiSide(pg,seed);
  const minimi=minimiHtml(pg,mood,seed,side);
  // 이모지 장식: 미니미 반대쪽 하단 모서리에만(얼굴 영역 침범 금지)
