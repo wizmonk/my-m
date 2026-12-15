@@ -52,6 +52,25 @@ async function graphGet(accessToken, path, params) {
   return { response, data, ok: response.ok && !(data && data.error) };
 }
 
+/* 짧은 인메모리 캐시 (서버리스 인스턴스 단위, 30~60초).
+   계정 연결/세션 확인 때마다 Meta Graph를 다시 부르는 지연을 줄인다.
+   키는 토큰 해시라 토큰 원문이 남지 않는다. */
+const graphCache = new Map();
+function tokenCacheKey(accessToken, label) {
+  return crypto.createHash('sha256').update(String(accessToken)).digest('hex') +
+    ':' + label;
+}
+function cacheGet(key) {
+  const hit = graphCache.get(key);
+  if (!hit) return null;
+  if (hit.exp <= Date.now()) { graphCache.delete(key); return null; }
+  return hit.value;
+}
+function cacheSet(key, value, ttlMs) {
+  if (graphCache.size > 500) graphCache.clear();
+  graphCache.set(key, { value, exp: Date.now() + ttlMs });
+}
+
 // 통합 로그인 토큰이 실제로 받은 권한 목록. 조회 자체가 실패하면 null.
 async function fetchGrantedPermissions(accessToken) {
   try {
@@ -65,6 +84,9 @@ async function fetchGrantedPermissions(accessToken) {
 // 동의 과정에서 공유된 인스타그램 계정 목록 (본인 계정 확인의 근거).
 // /me는 시스템 사용자라 인스타 계정이 아니므로 이 목록으로 확인한다.
 async function fetchAssignedInstagramAccounts(accessToken) {
+  const cacheKey = tokenCacheKey(accessToken, 'assigned');
+  const cached = cacheGet(cacheKey);
+  if (cached) return { accounts: cached };
   const accounts = new Map();
   let after;
   for (let page = 0; page < 20; page++) {
@@ -83,7 +105,9 @@ async function fetchAssignedInstagramAccounts(accessToken) {
     if (!data.data.length || !next || next === after) break;
     after = next;
   }
-  return { accounts: [...accounts.values()] };
+  const list = [...accounts.values()];
+  cacheSet(cacheKey, list, 30000); // 공유 해제 반영은 최대 30초 지연
+  return { accounts: list };
 }
 
 async function fetchInstagramProfile(accessToken, igUserId) {
@@ -299,6 +323,7 @@ module.exports = {
   notConfigured, readSession, setSessionCookie, clearSessionCookie,
   setStateCookie, readOAuthState, clearStateCookie,
   encryptToken, decryptToken, rateLimited, parseBody, getAccount, getUsedPhotoKeys,
-  graphVersion, graphBase, graphGet, fetchGrantedPermissions,
+  graphVersion, graphBase, graphGet, tokenCacheKey, cacheGet, cacheSet,
+  fetchGrantedPermissions,
   fetchAssignedInstagramAccounts, fetchInstagramProfile,
 };
