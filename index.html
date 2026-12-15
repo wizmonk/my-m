@@ -28,7 +28,7 @@ button{font:inherit;cursor:pointer}img{display:block;max-width:100%}
 /* 초기 시안 배치: 좌측 탭 컨트롤 + 중앙 지면 한 화면 스튜디오 */
 .studio{max-width:1320px;margin:0 auto;padding:18px 16px 70px;display:grid;grid-template-columns:360px minmax(0,1fr);gap:22px;align-items:start}
 .controls{position:sticky;top:66px;background:var(--paper);border-radius:16px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.45)}
-.tabs{display:grid;grid-template-columns:1fr 1.15fr 1fr;background:#e7dcc6}
+.tabs{display:grid;grid-template-columns:1.15fr 1fr 1fr;background:#e7dcc6}
 .tabs button{border:0;background:transparent;padding:14px 6px;font-weight:800;font-size:13.5px;color:#6b6257;border-bottom:3px solid transparent}
 .tabs button.on{background:var(--paper);color:var(--ink);border-bottom-color:var(--accent)}
 .tabpane{display:none;padding:18px}
@@ -235,12 +235,12 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
  <!-- 좌측 탭 컨트롤 -->
  <aside class="controls" aria-label="My.M 만들기">
   <div class="tabs" role="tablist">
-   <button role="tab" data-tab="account" class="on">1. 계정</button>
-   <button role="tab" data-tab="upload">2. 내 사진 올리기</button>
+   <button role="tab" data-tab="upload" class="on">1. 내 사진 올리기</button>
+   <button role="tab" data-tab="account">2. 계정</button>
    <button role="tab" data-tab="style">3. 스타일·발행</button>
   </div>
 
-  <section class="tabpane on" id="pane-account">
+  <section class="tabpane" id="pane-account">
    <h2>인스타그램 연결</h2>
    <p>버튼 한 번이면 본인 계정 게시물을 불러와 바로 잡지를 만들어요. 아이디 입력과 체크는 필요 없어요.</p>
    <input type="text" id="instaId" placeholder="@내아이디 (선택)" autocomplete="off">
@@ -270,7 +270,7 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
    <button class="btn sub" id="sampleBtn">샘플 사진으로 만들기</button>
   </section>
 
-  <section class="tabpane" id="pane-upload">
+  <section class="tabpane on" id="pane-upload">
    <h2>내 사진 올리기</h2>
    <p>사진을 여러 장 올리면 사진 분위기에 맞는 글이 자동으로 붙고, 화보 페이지마다 풀샷 1장이 언제나 나오며 1~4장이 레이어로 살짝 겹쳐 배치돼요. 글은 아래에서 고칠 수 있어요. 최대 10페이지, 사진이 부족하면 화보 페이지부터 줄어요.</p>
    <div class="drop"><strong>사진 선택</strong>
@@ -352,13 +352,13 @@ let pinned=new Set(), pages=[]; // {kind,label,template,photo}
 const TEMPLATES={cover:["band","band2","side"],toc:["toc","quote","split"],
  pic:["full","lr","rl"],ad:["classic","minimal"],back:["qr","quote"]};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-/* 미니미 스티커 60종: 생성 그리드에서 분리한 외부 흰 테두리 투명 PNG (assets/mini/).
-   빨간 가디건 10종·회색 스웨터 10종과 추가 4종류 각 10종(mini1~mini4)을
+/* 미니미 스티커 70종: 생성 그리드에서 분리한 외부 흰 테두리 투명 PNG (assets/mini/).
+   빨간 가디건 10종·회색 스웨터 10종과 추가 5종류 각 10종(mini1~mini5)을
    모두 섞어서 랜덤 표출한다. */
 const MINI_STICKERS=[
  ...Array.from({length:10},(_,i)=>({file:`red-${i+1}.png`,label:`빨간 가디건 ${i+1}`})),
  ...Array.from({length:10},(_,i)=>({file:`gray-${i+1}.png`,label:`회색 스웨터 ${i+1}`})),
- ...[1,2,3,4].flatMap(g=>Array.from({length:10},(_,i)=>
+ ...[1,2,3,4,5].flatMap(g=>Array.from({length:10},(_,i)=>
    ({file:`mini${g}-${String(i+1).padStart(2,"0")}.png`,label:`미니미 ${g}종류 ${i+1}`})))];
 const miniStickerSrc=f=>"assets/mini/"+f;
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),3400)}
@@ -917,7 +917,7 @@ function minimiHtml(pg,mood,seed,side){
  const caption=pg.group?pg.group.caption:"";
  const pose=minimiPose(caption,mood,pal);
  const rot=Math.round(rngOf(seed+99)()*4-2);
- // 생성 미니미 스티커 60종(전부 섞음, 흰 테두리) 중 하나를 시드 기반으로 랜덤 배치(셔플하면 바뀐다).
+ // 생성 미니미 스티커 70종(전부 섞음, 흰 테두리) 중 하나를 시드 기반으로 랜덤 배치(셔플하면 바뀐다).
  // 스티커를 못 불러오면 기존 SVG 미니미로 대체한다.
  const sticker=MINI_STICKERS[Math.floor(rngOf(seed+1234)()*MINI_STICKERS.length)];
  return `<div class="minimi ${side}" data-minimi-key="${key}" data-mood="${esc(mood)}" data-seed="${seed}" data-pose="${pose}"
