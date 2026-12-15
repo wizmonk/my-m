@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>My.M — 내 사진 패션잡지</title>
-<meta name="description" content="본인 인스타그램 사진으로 만드는 최대 10페이지 패션잡지 놀이, My.M">
-<link rel="preconnect" href="https://www.facebook.com">
-<link rel="dns-prefetch" href="https://www.facebook.com">
+<meta name="description" content="내 사진을 올려 만드는 최대 10페이지 패션잡지 놀이, My.M">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 /* 얼굴 가리지 않기 규칙 (필수): 제호·커버라인·광고 카피·캡션 등 어떤 글자도 사진 속 얼굴 위에 올라가지 않는다.
@@ -218,6 +216,34 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 .lib .card div{color:var(--muted);font-size:13px;margin-top:4px}
 #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:50;padding:18px}
 #lightbox.on{display:flex}#lightbox img{max-height:92vh;max-width:96vw;object-fit:contain}
+
+/* 인스타그램 연결 UI는 화면에서 숨김(백엔드 코드는 유지) */
+#pane-account{display:none!important}
+/* 문구 작성 */
+.copyfield{display:block;margin-top:10px}
+.copyfield span{display:block;font-size:12.5px;font-weight:800;color:var(--muted);margin-bottom:4px}
+.copyfield input[type=text],.copyfield textarea{width:100%;padding:10px 12px;border:1.5px solid #cbbfa8;border-radius:10px;font-size:14px;background:#fff;font-family:inherit;margin-top:0}
+.copyfield textarea{resize:vertical;min-height:58px;line-height:1.5}
+.copycard{background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:12px 14px;margin-top:14px}
+.copyhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.copyhead b{font-family:var(--serif);font-size:16px}
+.copygo,.blockdel,.blockadd{border:1.5px solid #cbbfa8;background:#fff;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:800}
+.blockadd{width:100%;margin-top:12px;background:var(--cream)}
+.textblock{border-top:1px dashed #d8c9a8;margin-top:12px;padding-top:6px}
+.blockhead{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.blockhead b{font-size:13px}
+.sliders{margin-top:8px;display:grid;gap:6px}
+.sliders label{display:grid;grid-template-columns:64px 1fr 44px;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.sliders input[type=range]{width:100%;accent-color:var(--accent)}
+.facewarn{font-size:12px!important;color:var(--accent-d)!important;margin-top:8px!important}
+/* 사진 위 글 블록: 지면(.page) 기준 절대 배치, PDF 캡처에도 그대로 포함 */
+.overlay-copy{position:absolute;transform:translate(-50%,-50%);max-width:86%;z-index:6;pointer-events:none;
+ background:rgba(17,17,17,.48);color:#fff;border-radius:12px;padding:10px 16px;text-align:center;
+ box-shadow:0 6px 22px rgba(0,0,0,.28)}
+.overlay-copy .ot{font-family:var(--serif);font-size:clamp(17px,3.4vw,26px);font-weight:800;line-height:1.3}
+.overlay-copy .ob{font-size:13.5px;line-height:1.55;margin-top:4px;white-space:pre-line}
+.overlay-copy .og{font-size:12.5px;font-weight:800;color:#ffd9a8;margin-top:4px}
+.cover-tags{margin-top:6px}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 20px;border-radius:999px;display:none;z-index:60;font-size:14px;max-width:92vw;text-align:center}
 .toast.on{display:block}
 @media(max-width:920px){.studio{grid-template-columns:1fr}.controls{position:static}.topbar .flow{display:none}}
@@ -243,25 +269,22 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 </head>
 <body>
 <header class="topbar"><span class="logo">My<b>.</b>M</span><span class="tag">내 사진 패션잡지 놀이</span>
-<span class="flow">아이디 입력 → 랜덤 레이아웃 → PDF 저장 = 발행 → 공개 갤러리</span></header>
+<span class="flow">내 사진 올리기 → 문구 작성 → 랜덤 레이아웃 → PDF 저장 = 발행</span></header>
 
 <main class="studio">
  <!-- 좌측 탭 컨트롤 -->
  <aside class="controls" aria-label="My.M 만들기">
   <div class="tabs" role="tablist">
    <button role="tab" data-tab="upload" class="on">1. 내 사진 올리기</button>
-   <button role="tab" data-tab="account">2. 계정</button>
+   <button role="tab" data-tab="copy">2. 문구 작성</button>
    <button role="tab" data-tab="style">3. 스타일·발행</button>
   </div>
 
-  <section class="tabpane" id="pane-account">
+  <section class="tabpane" id="pane-account" hidden aria-hidden="true">
    <h2>인스타그램 연결</h2>
    <p>버튼 한 번이면 본인 계정 게시물을 불러와 바로 잡지를 만들어요. 아이디 입력과 체크는 필요 없어요.</p>
-   <input type="text" id="instaId" placeholder="@내아이디 (선택)" autocomplete="off">
    <button class="btn" id="igConnectBtn">인스타그램 연결하고 사진 불러오기</button>
    <p class="notice" id="igStatus" aria-live="polite">본인 프로페셔널 계정 전용이에요. 연결되면 게시물 선택이 바로 열려요.</p>
-   <label class="check"><input type="checkbox" id="ownCheck">
-    <span>본인 사진이며 발행본 공개 갤러리 게시에 동의해요. (연결하면 자동 체크)</span></label>
    <select id="igAccountSel" hidden aria-label="연결된 계정 고르기" style="width:100%;margin:6px 0;padding:10px;border:1px solid #ccc;border-radius:10px"></select>
    <div class="postselect" id="postSelect" hidden>
     <h3>게시물 선택</h3>
@@ -281,13 +304,14 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
    </div>
    <button class="btn sub" id="igLoadBtn" hidden>게시물 다시 불러오기</button>
    <button class="btn sub" id="igLogoutBtn" hidden>연결 해제</button>
-   <button class="btn sub" id="sampleBtn">샘플 사진으로 만들기</button>
   </section>
 
   <section class="tabpane on" id="pane-upload">
    <h2>내 사진 올리기</h2>
    <p>사진을 여러 장 올리면 사진 분위기에 맞는 글이 자동으로 붙고, 화보 페이지마다 풀샷 1장이 언제나 나오며 1~4장이 레이어로 살짝 겹쳐 배치돼요. 글은 아래에서 고칠 수 있어요. 최대 10페이지, 사진이 부족하면 화보 페이지부터 줄어요.</p>
-   <div class="drop"><strong>사진 선택</strong>
+   <label class="copyfield"><span>잡지에 표시할 이름 (선택)</span>
+    <input type="text" id="instaId" placeholder="예: monk" autocomplete="off"></label>
+   <div class="drop" style="margin-top:12px"><strong>사진 선택</strong>
     <p>표지·화보·가상 광고에 쓸 내 사진을 골라 주세요.</p>
     <input type="file" id="fileInput" accept="image/*" multiple></div>
    <div class="stepper" aria-label="사용할 사진 수">
@@ -297,8 +321,21 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
    </div>
    <label class="check"><input type="checkbox" id="excludeUsed" checked>
     <span>이전 발행에 쓴 사진은 빼고 만들기 (사진이 부족하면 다시 사용해요)</span></label>
+   <label class="check"><input type="checkbox" id="ownCheck">
+    <span>본인 사진이며 발행본 공개 갤러리 게시에 동의해요.</span></label>
    <button class="btn sub" id="clearBtn">사진 비우기</button>
+   <button class="btn sub" id="sampleBtn">샘플 사진으로 만들기</button>
    <div class="thumbs" id="thumbs"></div>
+  </section>
+
+  <section class="tabpane" id="pane-copy">
+   <h2>문구 작성</h2>
+   <p>표지 제목과 페이지별 제목·본문·해시태그를 직접 입력하면 지면에 바로 반영돼요. 비워 두면 사진에 맞춰 자동 생성된 문구가 나와요.</p>
+   <label class="copyfield"><span>표지 제목</span>
+    <input type="text" id="coverTitleInput" placeholder="표지 제목을 입력해 주세요" autocomplete="off"></label>
+   <p class="notice">페이지마다 글을 여러 개 추가해 사진 위에 배치할 수 있어요. 가로·세로 슬라이더로 위치를 조정하되, <b>얼굴을 가리지 않게</b> 주의해 주세요. 기본 위치는 아래쪽이에요. 보이는 그대로 PDF에 출력돼요.</p>
+   <div id="copyEditor"><p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p></div>
+   <button class="btn sub" id="copyResetBtn">입력한 문구·글 모두 지우기</button>
   </section>
 
   <section class="tabpane" id="pane-style">
@@ -314,7 +351,7 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
    <button class="btn sub" id="shuffleBtn2">🔀 랜덤 레이아웃 다시 뽑기</button>
    <div class="combo" id="comboLabel">조합 1번</div>
    <button class="btn" id="pdfBtn2" disabled>📕 PDF 파일로 저장 = 발행</button>
-   <p>아이디 입력과 본인 계정 확인을 마치면 발행할 수 있어요. PDF 파일로 저장한 것이 하나의 발행이고, 새로 만들면 다음 호가 돼요.</p>
+   <p>사진을 올리고 본인 사진 확인을 마치면 발행할 수 있어요. PDF 파일로 저장한 것이 하나의 발행이고, 새로 만들면 다음 호가 돼요.</p>
   </section>
  </aside>
 
@@ -363,6 +400,9 @@ let postFilter={from:"",to:"",keyword:""}; // 게시물 선택 기간·검색어
 let deck=[];              // 이번 호에 쓰는 사진 순서
 let usedCount=0, styleMode="auto", curPage=0, combo=1, showAll=false;
 let pinned=new Set(), pages=[]; // {kind,label,template,photo}
+let copyEdits={};   // 페이지별 기본 문구 수정 {페이지번호:{title,body,tags}}
+let copyBlocks={};  // 페이지별 사진 위 글 블록 {페이지번호:[{id,title,body,x,y}]}
+let copyBlockSeq=0;
 const TEMPLATES={cover:["band","band2","side"],toc:["toc","quote","split"],
  pic:["full","lr","rl"],ad:["classic","minimal"],back:["qr","quote"]};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -377,7 +417,7 @@ const MINI_STICKERS=[
 const miniStickerSrc=f=>"assets/mini/"+f;
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),3400)}
 function instaId(){return $("#instaId").value.trim().replace(/^@/,"")}
-function displayId(){return instaId()||"your_id"}
+function displayId(){return instaId()||"my.m"}
 function volKey(){return "mym_vol_"+displayId()}
 function nextVol(){return (parseInt(localStorage.getItem(volKey())||"0",10)||0)+1}
 function captionParts(c){const raw=String(c||"").trim();
@@ -425,7 +465,26 @@ function deckGroups(){const map=new Map();
   map.get(id).photos.push(p)});
  return [...map.values()]}
 function pgPhoto(pg){return pg.group?pg.group.photos[0]:photoAt(pg.photo)}
-function pgCaption(pg){return captionParts(pg.group?pg.group.caption:pgPhoto(pg).caption)}
+function baseCaption(pg){return captionParts(pg.group?pg.group.caption:pgPhoto(pg).caption)}
+function mergeCopy(base,i){const e=(i==null?null:copyEdits[i]);if(!e)return base;
+ return {title:e.title!==undefined?e.title:base.title,
+  body:e.body!==undefined?e.body:base.body,
+  tags:e.tags!==undefined?e.tags:base.tags,full:base.full}}
+function pgCaption(pg,i){return mergeCopy(baseCaption(pg),i)}
+/* 페이지 기본 문구: 광고는 광고 문구, 뒷표지는 마무리 문구가 기본값 */
+function pageCopy(pg,i){
+ if(pg.kind==="ad"){const ad=adCopy(pgPhoto(pg));
+  return mergeCopy({title:ad.line,body:ad.sub,tags:baseCaption(pg).tags,full:""},i)}
+ if(pg.kind==="back")
+  return mergeCopy({title:"다음 호에서 다시 만나요.",body:"새로 만들면 새로운 발행이에요.",tags:"",full:""},i);
+ return pgCaption(pg,i)}
+/* 사진 위 글 블록 HTML: 화면 렌더와 PDF 캡처가 같은 함수를 써서 보이는 대로 출력된다 */
+function overlayHtml(pg,i){const blocks=copyBlocks[i]||[];
+ return blocks.map(b=>{
+  if(!b.title&&!b.body)return "";
+  return `<div class="overlay-copy" style="left:${b.x}%;top:${b.y}%">`+
+   (b.title?`<div class="ot">${esc(b.title)}</div>`:"")+
+   (b.body?`<div class="ob">${esc(b.body)}</div>`:"")+"</div>"}).join("")}
 function layerPhoto(pg,L){
  // 인스타 게시물 페이지는 그 게시물의 사진만 쓴다(다른 게시물 사진이 섞이지 않게)
  if(pg.group&&!String(pg.group.id).startsWith("single:"))
@@ -455,7 +514,8 @@ function buildPages(keepTemplates,keepAllTemplates){
    // 레이어는 새 게시물 사진 수·분위기에 맞춰 다시 만든다.
    template:(pinnedPage||keepAllTemplates)&&prev?prev.template:pick(TEMPLATES[kind]),
    layers:pinnedPage?prev.layers:makeLayers(group),minis}});
- if(curPage>=pages.length)curPage=pages.length-1}
+ if(curPage>=pages.length)curPage=pages.length-1;
+ renderCopyEditor()}
 function analyzeStyle(cb){const src=photoAt(0).src;if(!src)return cb("a");
  const img=new Image();img.crossOrigin="anonymous";
  img.onload=()=>{try{const c=document.createElement("canvas");c.width=c.height=24;const x=c.getContext("2d");
@@ -1104,9 +1164,9 @@ function collageHtml(pg){
  return `<div class="collage" style="background-image:url(${generatedFillerSrc(mood,seed+999)})">${items}${decos}${minimi}</div>`;
 }
 function foot(i,label){return `<div class="pfoot"><span>My.M · @${esc(displayId())}</span><span>${label}</span><span>${String(i+1).padStart(2,"0")} / ${pages.length}</span></div>`}
-function coverPage(pg,i){const p=pgPhoto(pg),c=pgCaption(pg),vol=nextVol();
+function coverPage(pg,i){const p=pgPhoto(pg),c=pgCaption(pg,i),vol=nextVol();
  const date=new Date().toLocaleDateString("ko-KR",{year:"numeric",month:"long"});
- const line=`<div class="coverline"><div class="cl">${esc(c.title)}</div>${c.body?`<div class="subline">${esc(c.body.split("\n")[0])}</div>`:""}
+ const line=`<div class="coverline"><div class="cl">${esc(c.title)}</div>${c.body?`<div class="subline">${esc(c.body.split("\n")[0])}</div>`:""}${c.tags?`<div class="tags cover-tags">${esc(c.tags)}</div>`:""}
   <div class="meta"><span>@${esc(displayId())}</span><span>Vol.${vol} · ${date}</span><span class="barcode">||||| || ||||</span></div></div>`;
  if(pg.template==="side")return `<div style="flex:1;display:grid;grid-template-columns:74px 1fr;min-height:0">
   <div class="band" style="writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center"><span class="mast" style="font-size:52px">My.M</span></div>
@@ -1114,7 +1174,7 @@ function coverPage(pg,i){const p=pgPhoto(pg),c=pgCaption(pg),vol=nextVol();
  return `<div class="band"><div class="mast">My.M</div><div class="sub">${pg.template==="band2"?"The Personal Fashion Issue":"My Magazine, My Moment"}</div></div>
  <div class="ph"><img src="${esc(p.src)}" alt=""></div>${line}`}
 function tocPage(pg,i){const p=pgPhoto(pg);
- const longest=pgCaption(pg); // 이 페이지 사진의 캡션만 쓴다(다른 글 섞지 않기)
+ const longest=pgCaption(pg,i); // 이 페이지 사진의 캡션만 쓴다(다른 글 섞지 않기)
  if(pg.template==="quote")return `<div class="phead"><div class="kicker">Editor's Note</div></div>
   <div class="quote">“${esc(longest.title)}”</div><div class="ph"><img src="${esc(p.src)}" alt=""></div>
   <div class="pbody">${longest.body?nl2br(longest.body):"내 사진으로 만든 나만의 잡지, My.M."}<div class="tags">${esc(longest.tags)}</div></div>${foot(i,"Contents")}`;
@@ -1122,11 +1182,11 @@ function tocPage(pg,i){const p=pgPhoto(pg);
   <div class="txt"><div class="kicker">Editor's Note</div><h3>${esc(longest.title)}</h3>
   <p>${longest.body?nl2br(longest.body):"내 사진으로 만든 나만의 잡지, My.M."}</p><p class="tags">${esc(longest.tags)}</p>
   <p class="byline">글·사진 @${esc(displayId())}</p></div></div>${foot(i,"Contents")}`;
- const rows=pages.map((x,j)=>`<div><span><b>${esc(x.label)}</b> ${x.kind==="ad"?'<span class="adtag">가상 광고</span>':esc(pgCaption(x).title)}</span><span>${String(j+1).padStart(2,"0")}</span></div>`).join("");
+ const rows=pages.map((x,j)=>`<div><span><b>${esc(x.label)}</b> ${x.kind==="ad"?'<span class="adtag">가상 광고</span>':esc(pgCaption(x,j).title)}</span><span>${String(j+1).padStart(2,"0")}</span></div>`).join("");
  return `<div class="phead"><div class="kicker">Contents</div><h3>이번 호 목차</h3>
   <div class="byline">@${esc(displayId())}의 사진으로 만든 Vol.${nextVol()} · 총 ${pages.length}페이지</div></div>
   <div class="toc">${rows}</div><div class="ph"><img src="${esc(p.src)}" alt=""></div>${foot(i,"Contents")}`}
-function picPage(pg,i){const c=pgCaption(pg);
+function picPage(pg,i){const c=pgCaption(pg,i);
  const body=c.body?nl2br(c.body):(c.full?"":"한 장의 사진이 한 편의 이야기가 되는 순간.");
  const date=pg.group&&pg.group.timestamp?new Date(pg.group.timestamp).toLocaleDateString("ko-KR"):"";
  const byline="글·사진 @"+esc(displayId())+(date?" · "+esc(date):"")+
@@ -1145,7 +1205,7 @@ function adCopy(p){const c=captionParts(p.caption),t=(c.title+" "+c.body+" "+c.t
  if(/밤|night|도서관/i.test(t))return{brand:"NOIR PARFUM",line:"밤은, 가장 솔직한 향을 남긴다",sub:c.title+" — 어둠 속에서 더 선명해지는 존재감."};
  if(/가을|낙엽|autumn/i.test(t))return{brand:"ATELIER M",line:"계절을 입는 가장 조용한 방법",sub:c.title+" — 바람의 온도에 맞춘 한 벌."};
  return{brand:"MAISON M",line:"당신의 순간이, 하나의 장면이 된다",sub:c.title+" — 일상을 화보로 바꾸는 선택."}}
-function adPage(pg,i){const p=pgPhoto(pg),ad=adCopy(p);
+function adPage(pg,i){const p=pgPhoto(pg),ad=adCopy(p),c=pageCopy(pg,i);
  // 광고에는 미니미가 자주 나와도 된다: 4개를 아래에만 세우지 않고
  // 좌우·하단 빈 공간에 랜덤 배치한다(상단 중앙 얼굴 영역 제외).
  // 스티커를 셔플 덱에서 다시 뽑으면 배치 시드도 바뀌어 위치까지 바뀐다.
@@ -1160,23 +1220,23 @@ function adPage(pg,i){const p=pgPhoto(pg),ad=adCopy(p);
  return `<div class="adtop"><span>Advertisement</span><span>My.M Vol.${nextVol()}</span></div>
  <div class="ph"><img src="${esc(p.src)}" alt="">${adMinis}</div>
  <div class="adcopy"><div class="brand">${esc(ad.brand)}</div>
- <div class="line">${esc(ad.line)}</div>
- ${pg.template==="classic"?`<div class="sub2">${esc(ad.sub)}</div>`:""}
+ <div class="line">${esc(c.title)}</div>
+ ${c.body?`<div class="sub2">${esc(c.body)}</div>`:""}
+ ${c.tags?`<div class="tags" style="margin-top:6px">${esc(c.tags)}</div>`:""}
  <div class="disc">가상 광고 · 실제 브랜드가 아닙니다</div></div>${foot(i,"가상 광고")}`}
-function backPage(pg,i){const p=pgPhoto(pg),id=displayId();
- const qr=`<div class="qrbox"><a class="qr" id="instaQr" href="https://www.instagram.com/${esc(id)}/" target="_blank" rel="noopener">@${esc(id)}</a>
-  <div><h4>@${esc(id)}</h4><p>QR을 찍으면 인스타그램 프로필이 열려요.<br>
-  <a href="https://www.instagram.com/${esc(id)}/" target="_blank" rel="noopener">instagram.com/${esc(id)}</a><br>
-  My.M Vol.${nextVol()} · 새로 만들면 새로운 발행</p></div></div>`;
- if(pg.template==="quote")return `<div class="quote">다음 호에서<br>다시 만나요.</div>
-  <div class="ph"><img src="${esc(p.src)}" alt=""></div>${qr}${foot(i,"Back Cover")}`;
+function backPage(pg,i){const p=pgPhoto(pg),c=pageCopy(pg,i);
+ const info=`<div class="qrbox"><div><h4>${esc(c.title)}</h4>
+  <p>${c.body?nl2br(c.body)+"<br>":""}@${esc(displayId())} · My.M Vol.${nextVol()}</p>
+  ${c.tags?`<p class="tags">${esc(c.tags)}</p>`:""}</div></div>`;
+ if(pg.template==="quote")return `<div class="quote">${esc(c.title)}</div>
+  <div class="ph"><img src="${esc(p.src)}" alt=""></div>${info}${foot(i,"Back Cover")}`;
  return `<div class="ph"><img src="${esc(p.src)}" alt=""></div>
  <div class="band"><div class="mast" style="font-size:44px">My.M</div>
- <div class="sub">Back Cover · Vol.${nextVol()}</div></div>${qr}${foot(i,"Back Cover")}`}
+ <div class="sub">Back Cover · Vol.${nextVol()}</div></div>${info}${foot(i,"Back Cover")}`}
 const BUILDERS={cover:coverPage,toc:tocPage,pic:picPage,ad:adPage,back:backPage};
 function initQr(){const el=$("#instaQr");if(!el)return;
  if(window.QRCode){el.textContent="";new QRCode(el,{text:"https://www.instagram.com/"+displayId()+"/",width:90,height:90,correctLevel:QRCode.CorrectLevel.M})}}
-function updatePublishState(){const ok=!!instaId()&&$("#ownCheck").checked&&photos.length>0;
+function updatePublishState(){const ok=$("#ownCheck").checked&&photos.length>0;
  $("#pdfBtn").disabled=!ok;$("#pdfBtn2").disabled=!ok}
 /* 전체 보기 축소 비율: 개별 페이지와 같은 디자인 크기로 그린 뒤 칸 너비만큼 줄인다.
    디자인 너비는 개별 보기의 실제 너비(min(640px, 무대 너비)), 높이는 그 비율(3:4.1),
@@ -1203,7 +1263,7 @@ function render(){updatePublishState();
   $("#dots").innerHTML="";$("#pageNo").textContent="";$("#pageThumbs").innerHTML="";return}
  $("#mag").className="mag"+(showAll?" all":"");
  $("#mag").innerHTML=pages.map((pg,i)=>{
-  const section=`<section class="page${i===curPage?" on":""}" data-page="${i}">${BUILDERS[pg.kind](pg,i)}</section>`;
+  const section=`<section class="page${i===curPage?" on":""}" data-page="${i}">${BUILDERS[pg.kind](pg,i)}${overlayHtml(pg,i)}</section>`;
   return showAll?`<div class="pagewrap">${section}</div>`:section}).join("");
  if(showAll)fitAllPages();
  $("#dots").innerHTML=pages.map((_,i)=>`<i class="${i===curPage?"on":""}"></i>`).join("");
@@ -1224,6 +1284,84 @@ function newLayout(onlyPage){buildDeck();
   if(pg.kind==="pic"||pg.kind==="ad")pg.minis=drawMiniStickers(pg.kind==="ad"?4:2,
    pages.flatMap(x=>x.minis||[]))}
  applyStyle();render()}
+
+/* 문구 작성 탭: 표지 제목, 페이지별 제목·본문·해시태그, 페이지당 여러 글 블록.
+   입력 즉시 render()로 지면에 반영되고, PDF도 같은 overlayHtml을 써서 그대로 출력된다. */
+function renderCopyEditor(){
+ const box=$("#copyEditor");if(!box)return;
+ const cover=$("#coverTitleInput");
+ if(cover&&document.activeElement!==cover)
+  cover.value=(copyEdits[0]&&copyEdits[0].title!==undefined)?copyEdits[0].title:"";
+ if(!pages.length){box.innerHTML="<p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p>";return}
+ box.innerHTML=pages.map((pg,i)=>{
+  const base=pg.kind==="ad"||pg.kind==="back"?pageCopy(pg,null):baseCaption(pg);
+  const e=copyEdits[i]||{};
+  const blocks=copyBlocks[i]||[];
+  const blockHtml=blocks.map((b,k)=>`
+   <div class="textblock">
+    <div class="blockhead"><b>사진 위 글 ${k+1}</b>
+     <button type="button" class="blockdel" data-block-del="${i}:${b.id}">삭제</button></div>
+    <label class="copyfield"><span>글 제목</span>
+     <input type="text" data-block-field="title" data-i="${i}" data-id="${b.id}" value="${esc(b.title)}" placeholder="제목 입력" autocomplete="off"></label>
+    <label class="copyfield"><span>글 내용</span>
+     <textarea data-block-field="body" data-i="${i}" data-id="${b.id}" placeholder="내용 입력">${esc(b.body)}</textarea></label>
+    <div class="sliders">
+     <label>가로 위치<input type="range" min="8" max="92" value="${b.x}" data-block-x="${i}:${b.id}"><span>${b.x}%</span></label>
+     <label>세로 위치<input type="range" min="6" max="94" value="${b.y}" data-block-y="${i}:${b.id}"><span>${b.y}%</span></label>
+    </div>
+    <p class="facewarn">얼굴을 가리지 않게 위치를 조정해 주세요.</p>
+   </div>`).join("");
+  return `<div class="copycard">
+   <div class="copyhead"><b>${String(i+1).padStart(2,"0")} · ${esc(pg.label)}</b>
+    <button type="button" class="copygo" data-copy-go="${i}">이 페이지 보기</button></div>
+   <label class="copyfield"><span>${i===0?"표지 제목":"제목"}</span>
+    <input type="text" data-copy-field="title" data-i="${i}" value="${esc(e.title!==undefined?e.title:"")}" placeholder="${esc(base.title)}" autocomplete="off"></label>
+   <label class="copyfield"><span>본문</span>
+    <textarea data-copy-field="body" data-i="${i}" placeholder="${esc(base.body)}">${esc(e.body!==undefined?e.body:"")}</textarea></label>
+   <label class="copyfield"><span>해시태그</span>
+    <input type="text" data-copy-field="tags" data-i="${i}" value="${esc(e.tags!==undefined?e.tags:"")}" placeholder="${esc(base.tags||"#해시태그")}" autocomplete="off"></label>
+   ${blockHtml}
+   <button type="button" class="blockadd" data-block-add="${i}">＋ 이 페이지에 글 추가</button>
+  </div>`}).join("");
+ box.querySelectorAll("[data-copy-field]").forEach(el=>el.addEventListener("input",()=>{
+  const i=+el.dataset.i;
+  copyEdits[i]=copyEdits[i]||{};
+  if(el.value==="")delete copyEdits[i][el.dataset.copyField];
+  else copyEdits[i][el.dataset.copyField]=el.value;
+  if(i===0&&el.dataset.copyField==="title"&&cover)cover.value=el.value;
+  render()}));
+ box.querySelectorAll("[data-block-field]").forEach(el=>el.addEventListener("input",()=>{
+  const b=(copyBlocks[+el.dataset.i]||[]).find(x=>x.id===+el.dataset.id);
+  if(b){b[el.dataset.blockField]=el.value;render()}}));
+ const slide=(attr,key)=>box.querySelectorAll("["+attr+"]").forEach(el=>
+  el.addEventListener("input",()=>{
+   const [i,id]=el.getAttribute(attr).split(":").map(Number);
+   const b=(copyBlocks[i]||[]).find(x=>x.id===id);
+   if(b){b[key]=+el.value;
+    el.parentElement.querySelector("span").textContent=el.value+"%";render()}}));
+ slide("data-block-x","x");slide("data-block-y","y");
+ box.querySelectorAll("[data-block-add]").forEach(btn=>btn.addEventListener("click",()=>{
+  const i=+btn.dataset.blockAdd;
+  copyBlocks[i]=copyBlocks[i]||[];
+  copyBlocks[i].push({id:++copyBlockSeq,title:"새 제목",body:"",x:50,y:82});
+  curPage=i;showAll=false;$("#allBtn").textContent="전체 보기";
+  renderCopyEditor();render()}));
+ box.querySelectorAll("[data-block-del]").forEach(btn=>btn.addEventListener("click",()=>{
+  const [i,id]=btn.dataset.blockDel.split(":").map(Number);
+  copyBlocks[i]=(copyBlocks[i]||[]).filter(x=>x.id!==id);
+  renderCopyEditor();render()}));
+ box.querySelectorAll("[data-copy-go]").forEach(btn=>btn.addEventListener("click",()=>{
+  curPage=+btn.dataset.copyGo;showAll=false;$("#allBtn").textContent="전체 보기";render()}))}
+$("#coverTitleInput").addEventListener("input",e=>{
+ copyEdits[0]=copyEdits[0]||{};
+ if(e.target.value==="")delete copyEdits[0].title;
+ else copyEdits[0].title=e.target.value;
+ const field=document.querySelector('[data-copy-field="title"][data-i="0"]');
+ if(field)field.value=e.target.value;
+ render()});
+$("#copyResetBtn").addEventListener("click",()=>{
+ copyEdits={};copyBlocks={};renderCopyEditor();render();
+ toast("입력한 문구와 글을 모두 지웠어요")});
 function renderThumbs(){
  const reps=[];const seen=new Map();
  photos.forEach((p,i)=>{const id=p.post_id||p.postId||("single:"+i);
@@ -1397,7 +1535,7 @@ async function publishToServer(){
    displayedPhotoKeys().forEach(k=>serverUsedKeys.add(k));
    toast("공개 갤러리에 Vol."+d.issue.vol+" 발행됐어요");
    loadGallery();return true}
-  if(r.status===401)toast("본인 계정 연결 전이라 이 브라우저에만 기록했어요");
+  if(r.status===401)toast("공개 갤러리에는 기록되지 않아 이 브라우저에만 기록했어요");
  }catch(e){/* 오프라인/미설정: 로컬 기록으로 충분 */}
  return false}
 /* PDF 파일 직접 저장 = 발행: 인쇄 대화상자를 거치지 않고, 전체 페이지를
@@ -1457,7 +1595,7 @@ async function generatePdfBlob(){
  const stage=document.createElement("div");
  stage.className="pdf-stage";stage.setAttribute("aria-hidden","true");
  stage.innerHTML=pages.map((pg,i)=>
-  `<section class="page on" data-page="${i}">${BUILDERS[pg.kind](pg,i)}</section>`).join("");
+  `<section class="page on" data-page="${i}">${BUILDERS[pg.kind](pg,i)}${overlayHtml(pg,i)}</section>`).join("");
  document.body.appendChild(stage);
  try{
   // 뒷표지 QR은 이 지면용으로 다시 그린다(캔버스 복사는 비트맵이 비어 있다)
@@ -1493,13 +1631,13 @@ function downloadBlob(blob,filename){
 async function publish(){
  if(publishing)return;
  if(!photos.length)return toast("먼저 사진을 올려 잡지를 만들어 주세요");
- if(!instaId()||!$("#ownCheck").checked)return toast("아이디 입력과 본인 계정 확인이 필요해요");
+ if(!$("#ownCheck").checked)return toast("본인 사진 확인에 체크해 주세요");
  publishing=true;
  const btns=[$("#pdfBtn"),$("#pdfBtn2")];
  btns.forEach(b=>setLoading(b,true,"📕 PDF 파일 만드는 중…"));
  try{
   const vol=nextVol(),date=new Date().toISOString().slice(0,10).replace(/-/g,"");
-  const filename=`MyM_${instaId().replace(/[^\w.-]+/g,"_")}_Vol${vol}_${date}.pdf`;
+  const filename=`MyM_${displayId().replace(/[^\w.-]+/g,"_")}_Vol${vol}_${date}.pdf`;
   const blob=await generatePdfBlob();
   downloadBlob(blob,filename);
   // PDF 파일 저장이 실제로 끝난 뒤에만 발행으로 기록한다(실패 시 호수 안 늘어남)
@@ -1507,10 +1645,10 @@ async function publish(){
   const used=usedKeys();displayedPhotoKeys().forEach(k=>used.add(k));
   localStorage.setItem("mym_used_photos",JSON.stringify([...used]));
   const list=JSON.parse(localStorage.getItem("mym_library")||"[]");
-  list.push({id:instaId(),vol,pages:pages.length,date:new Date().toLocaleDateString("ko-KR")});
+  list.push({id:displayId(),vol,pages:pages.length,date:new Date().toLocaleDateString("ko-KR")});
   localStorage.setItem("mym_library",JSON.stringify(list));renderLibrary();render();
   toast("PDF 파일이 저장됐어요. Vol."+vol+" 발행 완료!");
-  publishToServer();
+  if(igConnected)publishToServer(); // 계정 연결 시에만 서버 갤러리 기록
  }catch(e){
   console.error("PDF generation failed",e);
   toast("PDF 파일을 만들지 못했어요. 네트워크를 확인하고 다시 눌러 주세요");
@@ -1719,7 +1857,8 @@ async function checkIgSession(){
    // 단, 사용자가 이미 사진/샘플을 시작했으면 덮지 않는다.
    if(!photos.length)loadIgPosts()}
  }catch(e){/* 서버 미설정: 업로드/샘플 흐름 그대로 */}}
-renderLibrary();render();loadGallery();checkIgSession();
+renderLibrary();render();renderCopyEditor();loadGallery();
+/* 인스타그램 연결은 화면에서 숨겨 자동 확인·불러오기를 하지 않는다(백엔드 코드는 유지) */
 </script>
 </body>
 </html>
