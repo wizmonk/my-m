@@ -273,12 +273,14 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 .stickermgr p{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.55}
 .stickermgr input[type=file]{margin-top:10px}
 .stickermgr input[type=search]{width:100%;padding:10px 12px;border:1.5px solid #cbbfa8;border-radius:10px;font-size:14px;background:#fff;font-family:inherit;margin-top:10px}
-.stickerlist{max-height:340px;overflow-y:auto;margin-top:10px;display:grid;gap:6px}
-.stickerrow{display:flex;align-items:center;gap:8px;border:1px solid #eee3cd;border-radius:10px;padding:6px 8px;background:#fff}
+.stickerlist{max-height:560px;overflow-y:auto;margin-top:10px;display:grid;gap:10px}
+.stickerrow{display:flex;flex-direction:column;align-items:stretch;gap:10px;border:1px solid #eee3cd;border-radius:14px;padding:12px;background:#fff}
 .stickerrow.off{opacity:.48}
-.stickerrow img{width:36px;height:44px;object-fit:contain;flex:none}
-.stickerrow input[type=text]{flex:1;min-width:0;padding:8px 9px;border:1.5px solid #e8ddc8;border-radius:8px;font-size:13px;background:#fff;font-family:inherit;margin-top:0}
-.stickerrow .kind{font-size:11px;font-weight:800;color:var(--muted);flex:none}
+.stickermain{display:flex;align-items:center;gap:12px}
+.stickerrow img{width:56px;height:68px;object-fit:contain;flex:none}
+.stickerrow input[type=text]{flex:1;min-width:0;width:100%;padding:11px 12px;border:1.5px solid #e8ddc8;border-radius:10px;font-size:14px;background:#fff;font-family:inherit;margin-top:0}
+.stickeractions{display:flex;align-items:center;gap:10px}
+.stickerrow .kind{font-size:12px;font-weight:800;color:var(--muted);flex:none;margin-right:auto}
 .stickerrow label{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:var(--muted);flex:none}
 .stickerrow input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent)}
 .stickerrow button{border:1.5px solid #cbbfa8;background:#fff;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:800;flex:none}
@@ -1793,12 +1795,16 @@ function renderStickerManager(){
  const list=allStickers().filter(st=>!q||st.label.toLowerCase().includes(q));
  box.innerHTML=list.map(st=>`
   <div class="stickerrow${st.enabled?"":" off"}">
-   <img src="${esc(st.src)}" alt="" loading="lazy">
-   <input type="text" value="${esc(st.label)}" data-sticker-name="${st.key}"
-    aria-label="${esc(st.label)} 이름 바꾸기" maxlength="40">
-   <span class="kind">${st.builtin?"기본":"내 스티커"}</span>
-   <label><input type="checkbox" data-sticker-enabled="${st.key}"${st.enabled?" checked":""}>켜기</label>
-   <button type="button" data-sticker-del="${st.key}"${st.builtin?' disabled title="기본 스티커는 삭제 대신 꺼 두세요"':""}>삭제</button>
+   <div class="stickermain">
+    <img src="${esc(st.src)}" alt="" loading="lazy">
+    <input type="text" value="${esc(st.label)}" data-sticker-name="${st.key}"
+     aria-label="${esc(st.label)} 이름 바꾸기" maxlength="40">
+   </div>
+   <div class="stickeractions">
+    <span class="kind">${st.builtin?"기본":"내 스티커"}</span>
+    <label><input type="checkbox" data-sticker-enabled="${st.key}"${st.enabled?" checked":""}>켜기</label>
+    <button type="button" data-sticker-del="${st.key}"${st.builtin?' disabled title="기본 스티커는 삭제 대신 꺼 두세요"':""}>삭제</button>
+   </div>
   </div>`).join("")||"<p>검색 결과가 없어요.</p>";
  const scroll=box.scrollTop;
  box.querySelectorAll("[data-sticker-name]").forEach(el=>el.addEventListener("change",()=>{
