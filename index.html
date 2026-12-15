@@ -201,7 +201,8 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
    <label class="check"><input type="checkbox" id="ownCheck">
     <span>본인 계정입니다. 내 사진으로만 잡지를 만들며, 발행본이 공개 갤러리에 오르는 데 동의해요.</span></label>
    <button class="btn" id="igConnectBtn">인스타그램 본인 계정 연결</button>
-   <p class="notice" id="igStatus">공식 API로 본인 계정만 연결해요. 타인 계정은 사용할 수 없고, 공식 API는 프로페셔널(비즈니스·크리에이터) 계정만 지원해요. 개인 계정은 크리에이터로 전환하거나 ‘내 사진 올리기’로 진행해 주세요.</p>
+   <p class="notice" id="igStatus">Meta 통합 로그인으로 본인 계정만 연결해요. 타인 계정은 사용할 수 없고, 프로페셔널(비즈니스·크리에이터) 계정이 Meta 비즈니스 포트폴리오에 있어야 해요. 개인 계정은 크리에이터로 전환하거나 ‘내 사진 올리기’로 진행해 주세요.</p>
+   <select id="igAccountSel" hidden aria-label="연결된 계정 고르기" style="width:100%;margin:6px 0;padding:10px;border:1px solid #ccc;border-radius:10px"></select>
    <button class="btn sub" id="igLoadBtn" hidden>연결된 계정 사진 불러오기</button>
    <button class="btn sub" id="igLogoutBtn" hidden>연결 해제</button>
    <button class="btn sub" id="sampleBtn">샘플 사진으로 만들기</button>
@@ -585,16 +586,31 @@ $("#instaId").addEventListener("input",render);
 $("#ownCheck").addEventListener("change",updatePublishState);
 /* 본인 계정 공식 API 연결 */
 let igConnected=false;
-function setIgUi(username){
+function setIgUi(username,accounts,igUserId){
  igConnected=!!username;
  $("#igConnectBtn").hidden=igConnected;
  $("#igLoadBtn").hidden=!igConnected;
  $("#igLogoutBtn").hidden=!igConnected;
+ const sel=$("#igAccountSel");
+ if(igConnected&&accounts&&accounts.length>1){
+  sel.innerHTML=accounts.map(a=>'<option value="'+esc(a.ig_user_id)+'"'+(String(a.ig_user_id)===String(igUserId)?" selected":"")+">@"+esc(a.username||a.ig_user_id)+"</option>").join("");
+  sel.hidden=false;
+ }else{sel.hidden=true;sel.innerHTML=""}
  if(username){
   $("#instaId").value=username;$("#ownCheck").checked=true;
   $("#igStatus").textContent="@"+username+" 본인 계정이 연결됐어요. 사진을 불러오면 이전 발행에 쓴 사진은 서버 기록 기준으로 빼고 만들어요.";
   render()}}
-$("#igConnectBtn").addEventListener("click",()=>{location.href="/api/instagram/auth"});
+$("#igConnectBtn").addEventListener("click",()=>{
+ const hint=$("#instaId").value.trim().replace(/^@/,"");
+ location.href="/api/instagram/auth"+(hint?"?username="+encodeURIComponent(hint):"")});
+$("#igAccountSel").addEventListener("change",async e=>{
+ try{
+  const r=await fetch("/api/instagram/media",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ig_user_id:e.target.value})});
+  const d=await r.json().catch(()=>null);
+  if(!r.ok||!d||!d.connected){toast((d&&d.message)||"계정을 바꾸지 못했어요");checkIgSession();return}
+  serverUsedKeys=new Set(d.used_photo_keys||[]);setIgUi(d.username,d.accounts,d.ig_user_id);
+  toast("@"+d.username+" 계정으로 바꿨어요");
+ }catch(err){toast("계정을 바꾸지 못했어요")}});
 $("#igLogoutBtn").addEventListener("click",async()=>{
  try{await fetch("/api/instagram/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})}catch(e){}
  serverUsedKeys=new Set();setIgUi(null);
@@ -605,7 +621,7 @@ $("#igLoadBtn").addEventListener("click",async()=>{
  try{
   const r=await fetch("/api/instagram/media");const d=await r.json().catch(()=>null);
   if(!r.ok||!d||!d.photos){toast((d&&d.message)||"사진을 불러오지 못했어요");return}
-  serverUsedKeys=new Set(d.used_photo_keys||[]);
+  serverUsedKeys=new Set(d.used_photo_keys||[]);setIgUi(d.username,d.accounts,d.ig_user_id);
   photos=d.photos.map(p=>({src:p.src,caption:p.caption||"",key:p.key}));
   if(!photos.length){toast("불러올 사진 게시물이 없어요");return}
   usedCount=photos.length;renderThumbs();buildDeck();buildPages(false);applyStyle();render();
@@ -616,7 +632,11 @@ async function checkIgSession(){
  const msgs={connected:"인스타그램 본인 계정이 연결됐어요",
   not_configured:"인스타그램 연결이 아직 설정되지 않았어요. 내 사진 올리기로 진행해 주세요",
   state_error:"연결 확인에 실패했어요. 다시 시도해 주세요",
+  cancelled:"연결을 취소했어요. 다시 연결하거나 ‘내 사진 올리기’로 진행해 주세요",
   token_error:"인스타그램 인증에 실패했어요. 프로페셔널 계정인지 확인해 주세요",
+  permission_error:"사진 읽기 권한(instagram_basic)이 승인되지 않았어요. 다시 연결해 권한을 허용해 주세요",
+  no_account:"공유된 인스타그램 계정이 없어요. 프로페셔널 계정을 Meta 비즈니스 포트폴리오에 넣고 다시 연결해 주세요",
+  account_mismatch:"입력한 아이디가 연결한 계정 목록에 없어요. 아이디를 확인하거나 비우고 다시 연결해 주세요",
   profile_error:"계정 정보를 읽지 못했어요. 다시 연결해 주세요",
   db_error:"연결 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요",
   error:"연결 중 오류가 생겼어요. 다시 시도해 주세요"};
@@ -624,9 +644,9 @@ async function checkIgSession(){
   history.replaceState(null,"",location.pathname)}
  try{
   const r=await fetch("/api/instagram/media?session=1");
-  if(!r.ok)return;
-  const d=await r.json();
-  if(d.connected){serverUsedKeys=new Set(d.used_photo_keys||[]);setIgUi(d.username)}
+  const d=await r.json().catch(()=>null);
+  if(!r.ok){if(d&&d.error==="reconnect_required")$("#igStatus").textContent=d.message;return}
+  if(d&&d.connected){serverUsedKeys=new Set(d.used_photo_keys||[]);setIgUi(d.username,d.accounts,d.ig_user_id)}
  }catch(e){/* 서버 미설정: 업로드/샘플 흐름 그대로 */}}
 renderLibrary();render();loadGallery();checkIgSession();
 </script>

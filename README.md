@@ -6,9 +6,12 @@
 
 - `index.html` — 지면 시스템 (좌측 탭, 최대 10페이지, 가상 광고 2페이지, 뒷표지 인스타 QR,
   레이어 배치·풀샷 1장, 스타일 3종, PDF 저장 = 발행)
-- `api/instagram/auth.js` — 본인 계정 연결 시작 (공식 API, Instagram Login)
-- `api/instagram/callback.js` — 인증 코드 교환, 토큰 암호화 저장, 세션 발급
-- `api/instagram/media.js` — 연결된 본인 계정 사진 + 이전 발행 사진 키
+- `api/instagram/auth.js` — 본인 계정 연결 시작 (Meta 통합 로그인,
+  `facebook.com/dialog/oauth?client_id&config_id&redirect_uri&response_type=code`)
+- `api/instagram/callback.js` — `graph.facebook.com` 토큰 교환, 권한·공유 계정
+  확인, 토큰 암호화 저장, 세션 발급
+- `api/instagram/media.js` — 공유된 본인 계정 재확인 후 게시물 사진 조회,
+  계정 전환, 이전 발행 사진 키
 - `api/instagram/logout.js` — 연결 해제
 - `api/issues.js` — 발행본 공개 갤러리 저장/조회, 이전 발행 사진 서버 기록
 - `api/_lib.js` — 공용 (Supabase, 세션 쿠키, 토큰 AES-256-GCM 암호화)
@@ -29,16 +32,25 @@
 
 1. **Supabase**: 새 프로젝트 `my-m` 생성(모모모와 분리) → SQL Editor에서
    `supabase/schema.sql` 실행.
-2. **Meta 앱**: developers.facebook.com에서 앱 생성 → Instagram 제품 추가 →
-   "API setup with Instagram login" → 리디렉션 URI에
-   `https://my-m-eight.vercel.app/api/instagram/callback` 등록.
-   - 공식 API는 프로페셔널(비즈니스·크리에이터) 계정만 지원한다. 개인 계정은 불가.
-   - 본인 계정 테스트는 앱 역할(관리자/테스터)에 계정을 추가하면 심사 없이 가능하고,
-     일반 공개 전에는 `instagram_business_basic` 앱 심사가 필요하다.
+2. **Meta 앱 (통합 로그인)**: developers.facebook.com에서 앱 생성 →
+   Instagram 사용 사례 → "API setup with Unified login" → 구성(Configuration) 생성.
+   - 자산: Instagram 계정(필수)만. 광고 계정 자산은 끈다.
+   - 권한: 읽기 전용이면 `instagram_basic`만 남긴다. 템플릿 기본값인
+     광고/메시지/댓글/게시 권한은 지운다.
+     주의: `instagram_business_basic`은 옛 Instagram Login 권한명이라
+     통합 로그인 구성에서는 동작하지 않는다.
+   - 토큰: 시스템 사용자 토큰, 만료 Never 권장 (갱신 흐름 없음).
+   - 리디렉션 URI에 `https://my-m-eight.vercel.app/api/instagram/callback` 등록,
+     구성 ID(`config_id`) 복사.
+   - 프로페셔널(비즈니스·크리에이터) 계정이 Meta 비즈니스 포트폴리오에 있어야
+     한다. Facebook 페이지는 필요 없다. 개인 계정은 불가.
+   - 본인 계정 테스트는 앱 역할(Instagram 테스터 등)에 계정을 추가하면 심사 없이
+     가능하고, 일반 공개 전에는 `instagram_basic` 앱 심사가 필요하다.
 3. **Vercel 환경변수** (프로젝트 my-m, Production):
    - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
-   - `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`,
+   - `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_CONFIG_ID`,
      `INSTAGRAM_REDIRECT_URI=https://my-m-eight.vercel.app/api/instagram/callback`
+   - (선택) `GRAPH_API_VERSION` — 기본 `v27.0`
    - `SESSION_SECRET` (긴 무작위 문자열)
    - `TOKEN_ENCRYPTION_KEY` (32바이트: hex 64자 또는 base64.
      예: `openssl rand -hex 32`)
@@ -46,3 +58,5 @@
    사진 불러오기 → PDF 발행 → 공개 갤러리에 표지 카드가 뜨는지.
 
 주의: `TOKEN_ENCRYPTION_KEY`를 바꾸면 저장된 토큰을 읽을 수 없어 재연결이 필요하다.
+옛 Instagram Login으로 연결된 행(`account_type`이 `unified`가 아님)은 통합
+로그인 토큰이 아니므로, 화면에서 다시 연결해야 사진 조회·발행이 된다.
