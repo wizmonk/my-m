@@ -26,8 +26,8 @@ button{font:inherit;cursor:pointer}img{display:block;max-width:100%}
 /* 초기 시안 배치: 좌측 탭 컨트롤 + 중앙 지면 한 화면 스튜디오 */
 .studio{max-width:1320px;margin:0 auto;padding:18px 16px 70px;display:grid;grid-template-columns:360px minmax(0,1fr);gap:22px;align-items:start}
 .controls{position:sticky;top:66px;background:var(--paper);border-radius:16px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.45)}
-.tabs{display:grid;grid-template-columns:1.2fr .9fr .7fr 1fr;background:#e7dcc6}
-.tabs button{border:0;background:transparent;padding:14px 4px;font-weight:800;font-size:13px;white-space:nowrap;color:#6b6257;border-bottom:3px solid transparent}
+.tabs{display:grid;grid-template-columns:1.15fr .85fr .85fr .65fr .95fr;background:#e7dcc6}
+.tabs button{border:0;background:transparent;padding:14px 2px;font-weight:800;font-size:12px;white-space:nowrap;color:#6b6257;border-bottom:3px solid transparent}
 .tabs button.on{background:var(--paper);color:var(--ink);border-bottom-color:var(--accent)}
 .tabpane{display:none;padding:18px}
 .tabpane.on{display:block}
@@ -308,16 +308,17 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 </head>
 <body>
 <header class="topbar"><span class="logo">My<b>.</b>M</span><span class="tag">내 사진 패션잡지 놀이</span>
-<span class="flow">내 사진 올리기 → 문구 작성 → 미니미 → PDF 저장 = 발행</span></header>
+<span class="flow">내 사진 올리기 → 사진 조정 → 문구 작성 → 미니미 → PDF 저장 = 발행</span></header>
 
 <main class="studio">
  <!-- 좌측 탭 컨트롤 -->
  <aside class="controls" aria-label="My.M 만들기">
   <div class="tabs" role="tablist">
    <button role="tab" data-tab="upload" class="on">1. 내 사진 올리기</button>
-   <button role="tab" data-tab="copy">2. 문구 작성</button>
-   <button role="tab" data-tab="mini">3. 미니미</button>
-   <button role="tab" data-tab="style">4. 스타일·발행</button>
+   <button role="tab" data-tab="photo">2. 사진 조정</button>
+   <button role="tab" data-tab="copy">3. 문구 작성</button>
+   <button role="tab" data-tab="mini">4. 미니미</button>
+   <button role="tab" data-tab="style">5. 스타일·발행</button>
   </div>
 
   <section class="tabpane" id="pane-account" hidden aria-hidden="true">
@@ -366,6 +367,13 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
    <button class="btn sub" id="clearBtn">사진 비우기</button>
    <button class="btn sub" id="sampleBtn">샘플 사진으로 만들기</button>
    <div class="thumbs" id="thumbs"></div>
+  </section>
+
+  <section class="tabpane" id="pane-photo">
+   <h2>사진 조정</h2>
+   <p>페이지를 고르면 그 페이지 사진만 열려요. 확대를 중심으로 크기와 초점 위치를 조정해요.</p>
+   <div id="photoEditor"><p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p></div>
+   <button class="btn sub" id="photoResetBtn">사진 조정 모두 초기화</button>
   </section>
 
   <section class="tabpane" id="pane-copy">
@@ -449,6 +457,8 @@ let copyBlocks={};  // 페이지별 사진 위 글 블록 {페이지번호:[{id,
 let copyBlockSeq=0;
 let copyOpenPage=0; // 문구 작성에서 펼쳐 둔 페이지(한 번에 한 장만)
 let miniOpenPage=0; // 미니미 탭에서 펼쳐 둔 페이지(한 번에 한 장만)
+let photoOpenPage=0; // 사진 조정 탭에서 펼쳐 둔 페이지(한 번에 한 장만)
+let photoEdits={};  // 페이지별 사진 확대·초점 {페이지번호:{main:{zoom,x,y},aux1:{zoom,x,y,size}}}
 let userMinis={};   // 페이지별 직접 고른 미니미 {페이지번호:[{id,sticker,x,y,size}]}
 let userMiniSeq=0;
 let autoMiniOff={}; // 페이지별 자동 미니미 끄기 {페이지번호:true}
@@ -529,6 +539,21 @@ function pageCopy(pg,i){
  if(pg.kind==="back")
   return mergeCopy({title:"다음 호에서 다시 만나요.",body:"새로 만들면 새로운 발행이에요.",tags:"",full:""},i);
  return pgCaption(pg,i)}
+/* 사진 확대·초점: zoom은 확대율(%), x·y는 확대 중심(초점) 위치(%)다.
+   기본 초점은 얼굴이 주로 있는 위쪽(y 25%)에 둬 확대해도 얼굴이 잘리지 않게 한다.
+   화면·전체 보기·PDF가 모두 같은 빌더와 인라인 스타일을 써서 보이는 대로 출력된다. */
+function photoEdit(i,key,create){
+ if(i==null||!key)return {zoom:100,x:50,y:25,size:100};
+ if(create){photoEdits[i]=photoEdits[i]||{};
+  photoEdits[i][key]=photoEdits[i][key]||{zoom:100,x:50,y:25,size:100};
+  return photoEdits[i][key]}
+ return (photoEdits[i]&&photoEdits[i][key])||{zoom:100,x:50,y:25,size:100}}
+function photoImgHtml(i,key,src){
+ const e=photoEdit(i,key);
+ const zoom=Math.min(260,Math.max(100,+e.zoom||100));
+ const x=Math.min(100,Math.max(0,+e.x===0?0:(+e.x||50)));
+ const y=Math.min(100,Math.max(0,+e.y===0?0:(+e.y||25)));
+ return `<img src="${esc(src)}" alt="" style="transform:scale(${(zoom/100).toFixed(3)});transform-origin:${x}% ${y}%">`}
 /* 사진 위 글 블록 HTML: 화면 렌더와 PDF 캡처가 같은 함수를 써서 보이는 대로 출력된다 */
 function overlayHtml(pg,i){const blocks=copyBlocks[i]||[];
  const movedAuto=autoMiniOff[i]?"":(autoMovedMinis[i]||[]).map(m=>{
@@ -583,7 +608,7 @@ function buildPages(keepTemplates,keepAllTemplates){
    template:(pinnedPage||keepAllTemplates)&&prev?prev.template:pick(TEMPLATES[kind]),
    layers:pinnedPage?prev.layers:makeLayers(group),minis}});
  if(curPage>=pages.length)curPage=pages.length-1;
- renderCopyEditor();renderMiniEditor()}
+ renderCopyEditor();renderMiniEditor();renderPhotoEditor()}
 function analyzeStyle(cb){const src=photoAt(0).src;if(!src)return cb("a");
  const img=new Image();img.crossOrigin="anonymous";
  img.onload=()=>{try{const c=document.createElement("canvas");c.width=c.height=24;const x=c.getContext("2d");
@@ -1204,10 +1229,17 @@ function collageHtml(pg,i){
  if(!mainSeen)pg.layers.unshift({main:true,off:0,x:0,y:0,w:100,h:100,r:0});
  const mood=pg.layers.mood||moodOf(pg.group?pg.group.caption:"");
  const seed=pg.layers.seed||12345;
- const items=pg.layers.map((L,i)=>{
-  if(L.filler)return `<div class="layer filler" style="left:${L.x}%;top:${L.y}%;width:${L.w}%;height:${L.h}%;transform:rotate(${L.r}deg);z-index:${i+1}"><img class="fillerimg" src="${generatedFillerSrc(L.mood||mood,L.seed||seed+i)}" alt=""></div>`;
+ const items=pg.layers.map((L,li)=>{
+  if(L.filler)return `<div class="layer filler" style="left:${L.x}%;top:${L.y}%;width:${L.w}%;height:${L.h}%;transform:rotate(${L.r}deg);z-index:${li+1}"><img class="fillerimg" src="${generatedFillerSrc(L.mood||mood,L.seed||seed+li)}" alt=""></div>`;
   const p=layerPhoto(pg,L);
-  return `<div class="layer${L.main?" main":""}" style="left:${L.x}%;top:${L.y}%;width:${L.w}%;height:${L.h}%;transform:rotate(${L.r}deg);z-index:${i+1}"><img src="${esc(p.src)}" alt=""></div>`;
+  const key=L.main?"main":"aux"+li;
+  const e=photoEdit(i,key);
+  // 보조 사진은 틀 크기(size)도 조정할 수 있다. 왼쪽·위쪽 기준이라 위로 커져
+  // 메인 사진 얼굴을 더 가리지 않고, 지면 밖으로 나간 부분은 잘린다.
+  const size=L.main?100:Math.min(150,Math.max(60,+e.size||100));
+  const w=L.w*size/100,h=L.h*size/100;
+  const x=Math.min(L.x,Math.max(0,98-w)),y=Math.min(L.y,Math.max(0,98-h));
+  return `<div class="layer${L.main?" main":""}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%;transform:rotate(${L.r}deg);z-index:${li+1}">${photoImgHtml(i,key,p.src)}</div>`;
  }).join("");
  // 미니미 소품: 화보마다 하단 빈 공간에 1개 이상, 가능하면 작은 두 번째까지
  // (모두 하단 띠에만 배치해 얼굴 영역 침범 금지). 스티커는 셔플 덱에서 뽑아 둔 것.
@@ -1240,22 +1272,22 @@ function coverPage(pg,i){const p=pgPhoto(pg),c=pgCaption(pg,i),vol=nextVol();
   <div class="meta"><span>@${esc(displayId())}</span><span>Vol.${vol} · ${date}</span><span class="barcode">||||| || ||||</span></div></div>`;
  if(pg.template==="side")return `<div style="flex:1;display:grid;grid-template-columns:74px 1fr;min-height:0">
   <div class="band" style="writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center"><span class="mast" style="font-size:52px">My.M</span></div>
-  <div class="ph"><img src="${esc(p.src)}" alt=""></div></div>${line}`;
+  <div class="ph">${photoImgHtml(i,"main",p.src)}</div></div>${line}`;
  return `<div class="band"><div class="mast">My.M</div><div class="sub">${pg.template==="band2"?"The Personal Fashion Issue":"My Magazine, My Moment"}</div></div>
- <div class="ph"><img src="${esc(p.src)}" alt=""></div>${line}`}
+ <div class="ph">${photoImgHtml(i,"main",p.src)}</div>${line}`}
 function tocPage(pg,i){const p=pgPhoto(pg);
  const longest=pgCaption(pg,i); // 이 페이지 사진의 캡션만 쓴다(다른 글 섞지 않기)
  if(pg.template==="quote")return `<div class="phead"><div class="kicker">Editor's Note</div></div>
-  <div class="quote">“${esc(longest.title)}”</div><div class="ph"><img src="${esc(p.src)}" alt=""></div>
+  <div class="quote">“${esc(longest.title)}”</div><div class="ph">${photoImgHtml(i,"main",p.src)}</div>
   <div class="pbody">${longest.body?nl2br(longest.body):"내 사진으로 만든 나만의 잡지, My.M."}<div class="tags">${esc(longest.tags)}</div></div>${foot(i,"Contents")}`;
- if(pg.template==="split")return `<div class="split lr"><div class="ph"><img src="${esc(p.src)}" alt=""></div>
+ if(pg.template==="split")return `<div class="split lr"><div class="ph">${photoImgHtml(i,"main",p.src)}</div>
   <div class="txt"><div class="kicker">Editor's Note</div><h3>${esc(longest.title)}</h3>
   <p>${longest.body?nl2br(longest.body):"내 사진으로 만든 나만의 잡지, My.M."}</p><p class="tags">${esc(longest.tags)}</p>
   <p class="byline">글·사진 @${esc(displayId())}</p></div></div>${foot(i,"Contents")}`;
  const rows=pages.map((x,j)=>`<div><span><b>${esc(x.label)}</b> ${x.kind==="ad"?'<span class="adtag">가상 광고</span>':esc(pgCaption(x,j).title)}</span><span>${String(j+1).padStart(2,"0")}</span></div>`).join("");
  return `<div class="phead"><div class="kicker">Contents</div><h3>이번 호 목차</h3>
   <div class="byline">@${esc(displayId())}의 사진으로 만든 Vol.${nextVol()} · 총 ${pages.length}페이지</div></div>
-  <div class="toc">${rows}</div><div class="ph"><img src="${esc(p.src)}" alt=""></div>${foot(i,"Contents")}`}
+  <div class="toc">${rows}</div><div class="ph">${photoImgHtml(i,"main",p.src)}</div>${foot(i,"Contents")}`}
 function picPage(pg,i){const c=pgCaption(pg,i);
  const body=c.body?nl2br(c.body):(c.full?"":"한 장의 사진이 한 편의 이야기가 되는 순간.");
  const date=pg.group&&pg.group.timestamp?new Date(pg.group.timestamp).toLocaleDateString("ko-KR"):"";
@@ -1289,7 +1321,7 @@ function adPage(pg,i){const p=pgPhoto(pg),ad=adCopy(p),c=pageCopy(pg,i);
   :minimiHtml(pg,mood,3000+k*7919+stickerIdx[k],"ad",stickerIdx[k],
    "",style,`${i}:${k}:${stickerIdx[k]}`)).join("");
  return `<div class="adtop"><span>Advertisement</span><span>My.M Vol.${nextVol()}</span></div>
- <div class="ph"><img src="${esc(p.src)}" alt="">${adMinis}</div>
+ <div class="ph">${photoImgHtml(i,"main",p.src)}${adMinis}</div>
  <div class="adcopy"><div class="brand">${esc(ad.brand)}</div>
  <div class="line">${esc(c.title)}</div>
  ${c.body?`<div class="sub2">${esc(c.body)}</div>`:""}
@@ -1300,8 +1332,8 @@ function backPage(pg,i){const p=pgPhoto(pg),c=pageCopy(pg,i);
   <p>${c.body?nl2br(c.body)+"<br>":""}@${esc(displayId())} · My.M Vol.${nextVol()}</p>
   ${c.tags?`<p class="tags">${esc(c.tags)}</p>`:""}</div></div>`;
  if(pg.template==="quote")return `<div class="quote">${esc(c.title)}</div>
-  <div class="ph"><img src="${esc(p.src)}" alt=""></div>${info}${foot(i,"Back Cover")}`;
- return `<div class="ph"><img src="${esc(p.src)}" alt=""></div>
+  <div class="ph">${photoImgHtml(i,"main",p.src)}</div>${info}${foot(i,"Back Cover")}`;
+ return `<div class="ph">${photoImgHtml(i,"main",p.src)}</div>
  <div class="band"><div class="mast" style="font-size:44px">My.M</div>
  <div class="sub">Back Cover · Vol.${nextVol()}</div></div>${info}${foot(i,"Back Cover")}`}
 const BUILDERS={cover:coverPage,toc:tocPage,pic:picPage,ad:adPage,back:backPage};
@@ -1355,7 +1387,7 @@ function newLayout(onlyPage){buildDeck();
   if(pg.kind==="pic"||pg.kind==="ad")pg.minis=drawMiniStickers(pg.kind==="ad"?4:2,
    pages.flatMap(x=>x.minis||[]));
   delete autoMovedMinis[onlyPage];delete autoMiniHidden[onlyPage]} // 이 페이지 셔플 시 고정 해제
- applyStyle();render()}
+ applyStyle();renderPhotoEditor();render()}
 
 /* 문구 작성·미니미 탭: 페이지 타일(번호·페이지·제목/개수·이 페이지 보기)만 먼저 보여 주고,
    타일을 누르면 그 페이지 카드 하나만 펼쳐 처리한다.
@@ -1369,11 +1401,66 @@ function pageTilesHtml(openPage,kind){
    const base=pg.kind==="ad"||pg.kind==="back"?pageCopy(pg,null):baseCaption(pg);
    const title=(copyEdits[i]&&copyEdits[i].title!==undefined)?copyEdits[i].title:base.title;
    sub=`<span class="ttl" data-copy-tile-title="${i}">${esc(title||"제목 없음")}</span>`;
-  }else sub=`<span class="ttl">미니미 ${(userMinis[i]||[]).length}개 넣음</span>`;
-  return `<button type="button" class="copytile${on?" on":""}" data-${kind}-tile="${i}" aria-pressed="${on}" aria-label="${i+1}페이지 ${esc(pg.label)} ${kind==="copy"?"문구 편집":"미니미 넣기"}, 이 페이지 보기">
+  }else if(kind==="mini")sub=`<span class="ttl">미니미 ${(userMinis[i]||[]).length}개 넣음</span>`;
+  else sub=`<span class="ttl">메인 사진 ${photoEdit(i,"main").zoom||100}% 확대</span>`;
+  return `<button type="button" class="copytile${on?" on":""}" data-${kind}-tile="${i}" aria-pressed="${on}" aria-label="${i+1}페이지 ${esc(pg.label)} ${kind==="copy"?"문구 편집":kind==="mini"?"미니미 넣기":"사진 조정"}, 이 페이지 보기">
    <span class="no">${String(i+1).padStart(2,"0")}</span><span class="lab">${esc(pg.label)}</span>
    ${sub}
    <span class="go">${on?"편집 중":"이 페이지 보기"}</span></button>`}).join("")+"</div>"}
+
+function renderPhotoEditor(){
+ const box=$("#photoEditor");if(!box)return;
+ if(!pages.length){box.innerHTML="<p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p>";return}
+ photoOpenPage=Math.min(Math.max(photoOpenPage,0),pages.length-1);
+ const i=photoOpenPage,pg=pages[i];
+ const slider=(label,field,value,min,max,key)=>`
+     <label>${label}<input type="range" min="${min}" max="${max}" step="1" value="${value}" data-photo-slider="${i}:${key}:${field}"><span>${value}%</span></label>`;
+ const main=photoEdit(i,"main");
+ const auxLayers=pg.kind==="pic"?(pg.layers||[]).map((L,li)=>({L,li}))
+  .filter(x=>!x.L.main&&!x.L.filler):[];
+ const auxHtml=auxLayers.map(({li},k)=>{
+  const key="aux"+li,e=photoEdit(i,key);
+  return `
+   <div class="textblock">
+    <div class="blockhead"><b>보조 사진 ${k+1}</b>
+     <button type="button" class="blockdel" data-photo-reset="${i}:${key}">초기화</button></div>
+    <div class="sliders">
+     ${slider("확대","zoom",e.zoom||100,100,240,key)}
+     ${slider("가로 초점","x",e.x===undefined?50:e.x,0,100,key)}
+     ${slider("세로 초점","y",e.y===undefined?25:e.y,0,100,key)}
+     ${slider("틀 크기","size",e.size||100,60,150,key)}
+    </div>
+   </div>`}).join("");
+ const cardHtml=`<div class="copycard">
+   <div class="copyhead"><b>${String(i+1).padStart(2,"0")} · ${esc(pg.label)}</b><span>사진 조정 중</span></div>
+   <div class="blockhead"><b>메인 사진</b>
+    <button type="button" class="blockdel" data-photo-reset="${i}:main">초기화</button></div>
+   <div class="sliders">
+    ${slider("확대","zoom",main.zoom||100,100,260,"main")}
+    ${slider("가로 초점","x",main.x===undefined?50:main.x,0,100,"main")}
+    ${slider("세로 초점","y",main.y===undefined?25:main.y,0,100,"main")}
+   </div>
+   <p class="facewarn">확대 중심이 얼굴 쪽에 오도록 초점을 맞춰 주세요. 세로 초점을 너무 아래로 내리면 확대할 때 얼굴이 위로 밀려 잘릴 수 있어요.</p>
+   ${auxHtml}
+   ${pg.kind==="pic"&&!auxLayers.length?`<p style="font-size:12.5px;color:var(--muted);margin-top:10px">이 페이지에는 보조 사진이 없어요. 레이아웃을 셔플하면 생길 수 있어요.</p>`:""}
+  </div>`;
+ box.innerHTML=pageTilesHtml(photoOpenPage,"photo")+cardHtml;
+ box.querySelectorAll("[data-photo-slider]").forEach(el=>el.addEventListener("input",()=>{
+  const [pi,key,field]=el.dataset.photoSlider.split(":");
+  const e=photoEdit(+pi,key,true);
+  e[field]=+el.value;
+  el.parentElement.querySelector("span").textContent=el.value+"%";
+  render()}));
+ box.querySelectorAll("[data-photo-reset]").forEach(btn=>btn.addEventListener("click",()=>{
+  const [pi,key]=btn.dataset.photoReset.split(":");
+  if(photoEdits[+pi])delete photoEdits[+pi][key];
+  renderPhotoEditor();render()}));
+ box.querySelectorAll("[data-photo-tile]").forEach(btn=>btn.addEventListener("click",()=>{
+  photoOpenPage=+btn.dataset.photoTile;
+  curPage=photoOpenPage;showAll=false;$("#allBtn").textContent="전체 보기";
+  renderPhotoEditor();render();
+  const tile=box.querySelector(`[data-photo-tile="${photoOpenPage}"]`);
+  if(tile)tile.focus({preventScroll:true})}))}
 function renderCopyEditor(){
  const box=$("#copyEditor");if(!box)return;
  if(!pages.length){box.innerHTML="<p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p>";return}
@@ -1571,6 +1658,9 @@ function renderMiniEditor(){
   renderMiniEditor();render();
   const tile=box.querySelector(`[data-mini-tile="${miniOpenPage}"]`);
   if(tile)tile.focus({preventScroll:true})}))}
+$("#photoResetBtn").addEventListener("click",()=>{
+ photoEdits={};renderPhotoEditor();render();
+ toast("사진 확대와 초점을 모두 초기화했어요")});
 $("#copyResetBtn").addEventListener("click",()=>{
  copyEdits={};copyBlocks={};renderCopyEditor();render();
  toast("입력한 문구와 글을 모두 지웠어요")});
@@ -1690,6 +1780,8 @@ function renderThumbs(){
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
  document.querySelectorAll(".tabpane").forEach(p=>p.classList.toggle("on",p.id==="pane-"+b.dataset.tab));
+ if(b.dataset.tab==="photo"&&pages.length){
+  photoOpenPage=Math.min(Math.max(curPage,0),pages.length-1);renderPhotoEditor()}
  if(b.dataset.tab==="copy"&&pages.length){
   copyOpenPage=Math.min(Math.max(curPage,0),pages.length-1);renderCopyEditor()}
  if(b.dataset.tab==="mini"&&pages.length){
@@ -1743,7 +1835,7 @@ $("#sampleBtn").addEventListener("click",()=>{igPosts=[];selectedPostIds.clear()
  usedCount=photos.length;renderThumbs();buildDeck();buildPages(false);applyStyle();render();
  toast("샘플 사진으로 "+pages.length+"페이지 잡지를 만들었어요")});
 $("#clearBtn").addEventListener("click",()=>{photos=[];deck=[];pages=[];usedCount=0;pinned.clear();
- igPosts=[];selectedPostIds.clear();preserveOrder=false;resetPostFilter();renderPostSelection();renderThumbs();render()});
+ igPosts=[];selectedPostIds.clear();preserveOrder=false;photoEdits={};resetPostFilter();renderPostSelection();renderThumbs();renderPhotoEditor();renderCopyEditor();renderMiniEditor();render()});
 $("#countMinus").addEventListener("click",()=>{usedCount=Math.max(1,(usedCount||photos.length)-1);buildDeck();buildPages(false);render()});
 $("#countPlus").addEventListener("click",()=>{usedCount=Math.min(photos.length,(usedCount||0)+1);buildDeck();buildPages(false);render()});
 $("#excludeUsed").addEventListener("change",()=>{
@@ -2169,7 +2261,7 @@ async function checkIgSession(){
    // 단, 사용자가 이미 사진/샘플을 시작했으면 덮지 않는다.
    if(!photos.length)loadIgPosts()}
  }catch(e){/* 서버 미설정: 업로드/샘플 흐름 그대로 */}}
-renderLibrary();render();renderCopyEditor();renderMiniEditor();loadGallery();
+renderLibrary();render();renderPhotoEditor();renderCopyEditor();renderMiniEditor();loadGallery();
 /* 인스타그램 연결은 화면에서 숨겨 자동 확인·불러오기를 하지 않는다(백엔드 코드는 유지) */
 </script>
 </body>
