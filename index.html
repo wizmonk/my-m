@@ -224,10 +224,19 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 .copyfield span{display:block;font-size:12.5px;font-weight:800;color:var(--muted);margin-bottom:4px}
 .copyfield input[type=text],.copyfield textarea{width:100%;padding:10px 12px;border:1.5px solid #cbbfa8;border-radius:10px;font-size:14px;background:#fff;font-family:inherit;margin-top:0}
 .copyfield textarea{resize:vertical;min-height:58px;line-height:1.5}
+.copytiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.copytile{text-align:left;border:1.5px solid #cbbfa8;background:#fffdf7;border-radius:12px;padding:10px 12px;color:var(--ink);min-width:0}
+.copytile .no{font-family:var(--serif);font-size:17px;font-weight:800}
+.copytile .lab{font-size:11.5px;font-weight:800;color:var(--muted);margin-left:5px}
+.copytile .ttl{display:block;margin-top:4px;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.copytile .go{display:block;margin-top:6px;font-size:11.5px;font-weight:800;color:var(--accent-d)}
+.copytile.on{border-color:var(--accent);background:var(--cream);box-shadow:inset 0 0 0 1px var(--accent)}
+.copytile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .copycard{background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:12px 14px;margin-top:14px}
 .copyhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .copyhead b{font-family:var(--serif);font-size:16px}
-.copygo,.blockdel,.blockadd{border:1.5px solid #cbbfa8;background:#fff;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:800}
+.copyhead span{font-size:11.5px;font-weight:800;color:var(--accent-d)}
+.blockdel,.blockadd{border:1.5px solid #cbbfa8;background:#fff;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:800}
 .blockadd{width:100%;margin-top:12px;background:var(--cream)}
 .textblock{border-top:1px dashed #d8c9a8;margin-top:12px;padding-top:6px}
 .blockhead{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
@@ -330,10 +339,7 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 
   <section class="tabpane" id="pane-copy">
    <h2>문구 작성</h2>
-   <p>표지 제목과 페이지별 제목·본문·해시태그를 직접 입력하면 지면에 바로 반영돼요. 비워 두면 사진에 맞춰 자동 생성된 문구가 나와요.</p>
-   <label class="copyfield"><span>표지 제목</span>
-    <input type="text" id="coverTitleInput" placeholder="표지 제목을 입력해 주세요" autocomplete="off"></label>
-   <p class="notice">페이지마다 글을 여러 개 추가해 사진 위에 배치할 수 있어요. 가로·세로 슬라이더로 위치를 조정하되, <b>얼굴을 가리지 않게</b> 주의해 주세요. 기본 위치는 아래쪽이에요. 보이는 그대로 PDF에 출력돼요.</p>
+   <p>페이지를 고르면 그 페이지 문구만 열려요. 비워 두면 자동 문구가 나와요.</p>
    <div id="copyEditor"><p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p></div>
    <button class="btn sub" id="copyResetBtn">입력한 문구·글 모두 지우기</button>
   </section>
@@ -403,6 +409,7 @@ let pinned=new Set(), pages=[]; // {kind,label,template,photo}
 let copyEdits={};   // 페이지별 기본 문구 수정 {페이지번호:{title,body,tags}}
 let copyBlocks={};  // 페이지별 사진 위 글 블록 {페이지번호:[{id,title,body,x,y}]}
 let copyBlockSeq=0;
+let copyOpenPage=0; // 문구 작성에서 펼쳐 둔 페이지(한 번에 한 장만)
 const TEMPLATES={cover:["band","band2","side"],toc:["toc","quote","split"],
  pic:["full","lr","rl"],ad:["classic","minimal"],back:["qr","quote"]};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -1285,19 +1292,26 @@ function newLayout(onlyPage){buildDeck();
    pages.flatMap(x=>x.minis||[]))}
  applyStyle();render()}
 
-/* 문구 작성 탭: 표지 제목, 페이지별 제목·본문·해시태그, 페이지당 여러 글 블록.
+/* 문구 작성 탭: 페이지 타일(번호·페이지·제목·이 페이지 보기)만 먼저 보여 주고,
+   타일을 누르면 그 페이지 카드 하나만 펼쳐 제목·본문·해시태그와 사진 위 글 블록을 처리한다.
    입력 즉시 render()로 지면에 반영되고, PDF도 같은 overlayHtml을 써서 그대로 출력된다. */
 function renderCopyEditor(){
  const box=$("#copyEditor");if(!box)return;
- const cover=$("#coverTitleInput");
- if(cover&&document.activeElement!==cover)
-  cover.value=(copyEdits[0]&&copyEdits[0].title!==undefined)?copyEdits[0].title:"";
  if(!pages.length){box.innerHTML="<p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p>";return}
- box.innerHTML=pages.map((pg,i)=>{
+ copyOpenPage=Math.min(Math.max(copyOpenPage,0),pages.length-1);
+ const tilesHtml=pages.map((pg,i)=>{
   const base=pg.kind==="ad"||pg.kind==="back"?pageCopy(pg,null):baseCaption(pg);
-  const e=copyEdits[i]||{};
-  const blocks=copyBlocks[i]||[];
-  const blockHtml=blocks.map((b,k)=>`
+  const title=(copyEdits[i]&&copyEdits[i].title!==undefined)?copyEdits[i].title:base.title;
+  const on=i===copyOpenPage;
+  return `<button type="button" class="copytile${on?" on":""}" data-copy-tile="${i}" aria-pressed="${on}" aria-label="${i+1}페이지 ${esc(pg.label)} 문구 편집, 이 페이지 보기">
+   <span class="no">${String(i+1).padStart(2,"0")}</span><span class="lab">${esc(pg.label)}</span>
+   <span class="ttl" data-copy-tile-title="${i}">${esc(title||"제목 없음")}</span>
+   <span class="go">${on?"편집 중":"이 페이지 보기"}</span></button>`}).join("");
+ const i=copyOpenPage,pg=pages[i];
+ const base=pg.kind==="ad"||pg.kind==="back"?pageCopy(pg,null):baseCaption(pg);
+ const e=copyEdits[i]||{};
+ const blocks=copyBlocks[i]||[];
+ const blockHtml=blocks.map((b,k)=>`
    <div class="textblock">
     <div class="blockhead"><b>사진 위 글 ${k+1}</b>
      <button type="button" class="blockdel" data-block-del="${i}:${b.id}">삭제</button></div>
@@ -1311,9 +1325,8 @@ function renderCopyEditor(){
     </div>
     <p class="facewarn">얼굴을 가리지 않게 위치를 조정해 주세요.</p>
    </div>`).join("");
-  return `<div class="copycard">
-   <div class="copyhead"><b>${String(i+1).padStart(2,"0")} · ${esc(pg.label)}</b>
-    <button type="button" class="copygo" data-copy-go="${i}">이 페이지 보기</button></div>
+ const cardHtml=`<div class="copycard">
+   <div class="copyhead"><b>${String(i+1).padStart(2,"0")} · ${esc(pg.label)}</b><span>편집 중</span></div>
    <label class="copyfield"><span>${i===0?"표지 제목":"제목"}</span>
     <input type="text" data-copy-field="title" data-i="${i}" value="${esc(e.title!==undefined?e.title:"")}" placeholder="${esc(base.title)}" autocomplete="off"></label>
    <label class="copyfield"><span>본문</span>
@@ -1322,13 +1335,16 @@ function renderCopyEditor(){
     <input type="text" data-copy-field="tags" data-i="${i}" value="${esc(e.tags!==undefined?e.tags:"")}" placeholder="${esc(base.tags||"#해시태그")}" autocomplete="off"></label>
    ${blockHtml}
    <button type="button" class="blockadd" data-block-add="${i}">＋ 이 페이지에 글 추가</button>
-  </div>`}).join("");
+  </div>`;
+ box.innerHTML=`<div class="copytiles">${tilesHtml}</div>${cardHtml}`;
  box.querySelectorAll("[data-copy-field]").forEach(el=>el.addEventListener("input",()=>{
   const i=+el.dataset.i;
   copyEdits[i]=copyEdits[i]||{};
   if(el.value==="")delete copyEdits[i][el.dataset.copyField];
   else copyEdits[i][el.dataset.copyField]=el.value;
-  if(i===0&&el.dataset.copyField==="title"&&cover)cover.value=el.value;
+  if(el.dataset.copyField==="title"){
+   const tileTitle=box.querySelector(`[data-copy-tile-title="${i}"]`);
+   if(tileTitle)tileTitle.textContent=el.value||el.placeholder||"제목 없음"}
   render()}));
  box.querySelectorAll("[data-block-field]").forEach(el=>el.addEventListener("input",()=>{
   const b=(copyBlocks[+el.dataset.i]||[]).find(x=>x.id===+el.dataset.id);
@@ -1344,21 +1360,18 @@ function renderCopyEditor(){
   const i=+btn.dataset.blockAdd;
   copyBlocks[i]=copyBlocks[i]||[];
   copyBlocks[i].push({id:++copyBlockSeq,title:"새 제목",body:"",x:50,y:82});
-  curPage=i;showAll=false;$("#allBtn").textContent="전체 보기";
+  copyOpenPage=i;curPage=i;showAll=false;$("#allBtn").textContent="전체 보기";
   renderCopyEditor();render()}));
  box.querySelectorAll("[data-block-del]").forEach(btn=>btn.addEventListener("click",()=>{
   const [i,id]=btn.dataset.blockDel.split(":").map(Number);
   copyBlocks[i]=(copyBlocks[i]||[]).filter(x=>x.id!==id);
   renderCopyEditor();render()}));
- box.querySelectorAll("[data-copy-go]").forEach(btn=>btn.addEventListener("click",()=>{
-  curPage=+btn.dataset.copyGo;showAll=false;$("#allBtn").textContent="전체 보기";render()}))}
-$("#coverTitleInput").addEventListener("input",e=>{
- copyEdits[0]=copyEdits[0]||{};
- if(e.target.value==="")delete copyEdits[0].title;
- else copyEdits[0].title=e.target.value;
- const field=document.querySelector('[data-copy-field="title"][data-i="0"]');
- if(field)field.value=e.target.value;
- render()});
+ box.querySelectorAll("[data-copy-tile]").forEach(btn=>btn.addEventListener("click",()=>{
+  copyOpenPage=+btn.dataset.copyTile;
+  curPage=copyOpenPage;showAll=false;$("#allBtn").textContent="전체 보기";
+  renderCopyEditor();render();
+  const tile=box.querySelector(`[data-copy-tile="${copyOpenPage}"]`);
+  if(tile)tile.focus({preventScroll:true})}))}
 $("#copyResetBtn").addEventListener("click",()=>{
  copyEdits={};copyBlocks={};renderCopyEditor();render();
  toast("입력한 문구와 글을 모두 지웠어요")});
@@ -1390,7 +1403,9 @@ function renderThumbs(){
 /* 좌측 탭 */
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
- document.querySelectorAll(".tabpane").forEach(p=>p.classList.toggle("on",p.id==="pane-"+b.dataset.tab))}));
+ document.querySelectorAll(".tabpane").forEach(p=>p.classList.toggle("on",p.id==="pane-"+b.dataset.tab));
+ if(b.dataset.tab==="copy"&&pages.length){
+  copyOpenPage=Math.min(Math.max(curPage,0),pages.length-1);renderCopyEditor()}}));
 
 /* 업로드 사진 글 생성: 파일명을 쓰지 않고 사진 분위기(밝기·채도·색온도)에 맞춰 임의 생성 */
 const MOODS={
