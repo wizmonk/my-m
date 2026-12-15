@@ -106,6 +106,35 @@ html[data-style="b"] .band .mast{letter-spacing:-.02em}
 .qrbox h4{margin:0 0 5px;font-family:var(--serif);font-size:21px}
 .qrbox p{margin:0;font-size:13px;line-height:1.55;opacity:.88}
 .qrbox a{color:inherit;font-weight:800}
+
+/* 레이어 사진 구성: 사진 1~4장, 크기 랜덤, 살짝 겹침.
+   얼굴 보호: 메인 사진의 상단(얼굴 영역)에는 어떤 레이어도 올리지 않는다.
+   보조 사진은 하단 좌/우 모서리에만 배치하고, 각 사진도 상단 기준 크롭으로 얼굴이 잘리지 않게 한다. */
+.collage{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--cream)}
+.collage .layer{position:absolute;overflow:hidden;box-shadow:0 10px 26px rgba(0,0,0,.35);background:#fff}
+.collage .layer img{width:100%;height:100%;object-fit:cover;object-position:center top;cursor:zoom-in}
+.collage .layer.main{box-shadow:none}
+.collage .sticker{position:absolute;z-index:9;background:var(--accent);color:#fff;font-weight:800;
+ font-size:12px;letter-spacing:.14em;padding:6px 12px;border-radius:999px;transform:rotate(-4deg)}
+/* A 보그형: 비대칭 에디토리얼 — 메인은 좌측 크게, 보조는 우하단 계단식, 각진 모서리 */
+html[data-style="a"] .collage{background:#e9e0cf}
+html[data-style="a"] .collage .layer{border:6px solid #fff;border-radius:2px}
+html[data-style="a"] .collage .layer.main{border:0}
+/* B 엘르형: 경쾌하게 흩뿌린 배치 — 둥근 모서리, 큰 회전, 스티커 */
+html[data-style="b"] .collage{background:linear-gradient(150deg,#ffe9e2,#fff7f3 60%,#ffe3ee)}
+html[data-style="b"] .collage .layer{border:5px solid #fff;border-radius:18px}
+html[data-style="b"] .collage .layer.main{border-radius:22px}
+/* C 바자형: 대칭·여백 — 메인은 중앙, 보조는 하단 대칭 정렬, 회전 최소 */
+html[data-style="c"] .collage{background:#faf6ee}
+html[data-style="c"] .collage .layer{border:1px solid #d8c9a8;border-radius:0;box-shadow:0 4px 14px rgba(90,70,40,.18)}
+html[data-style="c"] .sticker{display:none}
+/* 스타일별 지면 배치 차이 */
+html[data-style="b"] .phead h3{letter-spacing:-.02em}
+html[data-style="b"] .toc div{border-bottom-style:dashed}
+html[data-style="c"] .phead{text-align:center}
+html[data-style="c"] .pbody{text-align:center}
+html[data-style="c"] .toc div{border-bottom-color:#e7dcc4}
+html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px;padding-left:16px}
 /* 탐색·썸네일·툴바 */
 .nav{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:14px;color:#f4efe6;flex-wrap:wrap}
 .nav button{border:1px solid #6b6257;background:transparent;color:#f4efe6;border-radius:999px;padding:10px 18px}
@@ -171,7 +200,7 @@ html[data-style="b"] .band .mast{letter-spacing:-.02em}
 
   <section class="tabpane" id="pane-upload">
    <h2>내 사진 올리기</h2>
-   <p>사진을 여러 장 올리면 캡션과 함께 지면에 배치돼요. 캡션 첫 줄이 제목이 돼요. 최대 10페이지, 사진이 부족하면 화보 페이지부터 줄어요.</p>
+   <p>사진을 여러 장 올리면 사진 분위기에 맞는 글이 자동으로 붙고, 1~4장이 레이어로 살짝 겹쳐 배치돼요. 글은 아래에서 고칠 수 있어요. 최대 10페이지, 사진이 부족하면 화보 페이지부터 줄어요.</p>
    <div class="drop"><strong>사진 선택</strong>
     <p>표지·화보·가상 광고에 쓸 내 사진을 골라 주세요.</p>
     <input type="file" id="fileInput" accept="image/*" multiple></div>
@@ -278,7 +307,8 @@ function buildPages(keepTemplates){
   const prev=keepTemplates&&pages[i]&&pages[i].kind===kind?pages[i]:null;
   const pinnedPage=keepTemplates&&pinned.has(i)&&prev;
   return {kind,label,photo:photoIdx++,
-   template:pinnedPage?prev.template:pick(TEMPLATES[kind])}});
+   template:pinnedPage?prev.template:pick(TEMPLATES[kind]),
+   layers:pinnedPage?prev.layers:makeLayers()}});
  if(curPage>=pages.length)curPage=pages.length-1}
 function analyzeStyle(cb){const src=photoAt(0).src;if(!src)return cb("a");
  const img=new Image();img.crossOrigin="anonymous";
@@ -291,6 +321,39 @@ function analyzeStyle(cb){const src=photoAt(0).src;if(!src)return cb("a");
 function applyStyle(){if(styleMode!=="auto"){document.documentElement.dataset.style=styleMode;return}
  analyzeStyle(s=>{document.documentElement.dataset.style=s;
   $("#styleHint").textContent="자동 추천: "+({a:"A 보그형 — 어둡고 극적인 사진",b:"B 엘르형 — 밝고 선명한 사진",c:"C 바자형 — 밝고 차분한 사진"}[s])})}
+
+/* 레이어 배치 생성: 1~4장, 크기 랜덤, 살짝 겹침. 보조 사진은 하단 모서리에만(얼굴 보호). */
+function makeLayers(){
+ const n=1+Math.floor(Math.random()*4); // 1~4장
+ const style=document.documentElement.dataset.style||"a";
+ const layers=[{main:true,off:0}];
+ // 메인 위치/크기: 스타일별
+ if(style==="a")Object.assign(layers[0],{x:0,y:0,w:n===1?100:82,h:100,r:0});
+ else if(style==="b")Object.assign(layers[0],{x:n===1?0:4,y:2,w:n===1?100:78,h:92,r:-1.5});
+ else Object.assign(layers[0],{x:n===1?0:14,y:0,w:n===1?100:72,h:100,r:0});
+ // 보조 사진 자리: 하단 좌/우 모서리만 사용 (상단 얼굴 영역 침범 금지)
+ const spots={
+  a:[{x:58,y:56},{x:6,y:64},{x:66,y:40}],          // 우하단 계단식 (세 번째도 중간 높이까지만, 얼굴 아래)
+  b:[{x:62,y:58},{x:2,y:62},{x:70,y:38}],          // 경쾌하게 흩뿌림
+  c:[{x:2,y:62},{x:74,y:62},{x:38,y:68}]}[style];   // 하단 대칭
+ for(let i=1;i<n;i++){
+  const sp=spots[i-1];
+  const w=24+Math.random()*16;                     // 크기 랜덤 24~40%
+  const h=w*(1.05+Math.random()*.45);
+  const rot=style==="c"?(Math.random()*2-1):style==="b"?(Math.random()*10-5):(Math.random()*5-2.5);
+  layers.push({main:false,off:i,x:Math.min(sp.x,96-w),y:Math.min(sp.y,98-h),w,h,r:rot});
+ }
+ return layers;
+}
+function collageHtml(pg){
+ if(!pg.layers)pg.layers=makeLayers();
+ const items=pg.layers.map((L,i)=>{
+  const p=photoAt(pg.photo+L.off);
+  return `<div class="layer${L.main?" main":""}" style="left:${L.x}%;top:${L.y}%;width:${L.w}%;height:${L.h}%;transform:rotate(${L.r}deg);z-index:${i+1}"><img src="${esc(p.src)}" alt=""></div>`;
+ }).join("");
+ const sticker=pg.layers.length>1?`<span class="sticker" style="left:5%;bottom:5%">PHOTO ×${pg.layers.length}</span>`:"";
+ return `<div class="collage">${items}${sticker}</div>`;
+}
 function foot(i,label){return `<div class="pfoot"><span>My.M · @${esc(displayId())}</span><span>${label}</span><span>${String(i+1).padStart(2,"0")} / ${pages.length}</span></div>`}
 function coverPage(pg,i){const p=photoAt(pg.photo),c=captionParts(p.caption),vol=nextVol();
  const date=new Date().toLocaleDateString("ko-KR",{year:"numeric",month:"long"});
@@ -316,12 +379,12 @@ function tocPage(pg,i){const p=photoAt(pg.photo);
   <div class="toc">${rows}</div><div class="ph"><img src="${esc(p.src)}" alt=""></div>${foot(i,"Contents")}`}
 function picPage(pg,i){const p=photoAt(pg.photo),c=captionParts(p.caption);
  if(pg.template==="full")return `<div class="phead"><div class="kicker">Photo Story</div><h3>${esc(c.title)}</h3>
-  <div class="byline">사진 @${esc(displayId())}</div></div><div class="ph"><img src="${esc(p.src)}" alt=""></div>
+  <div class="byline">사진 @${esc(displayId())}</div></div>${collageHtml(pg)}
   <div class="pbody">${esc(c.body||"한 장의 사진이 한 편의 이야기가 되는 순간.")} <span class="tags">${esc(c.tags)}</span></div>${foot(i,pg.label)}`;
  const txt=`<div class="txt"><div class="kicker">Photo Story</div><h3>${esc(c.title)}</h3>
   <p>${esc(c.body||"한 장의 사진이 한 편의 이야기가 되는 순간.")}</p><p class="tags">${esc(c.tags)}</p>
   <p class="byline">사진 @${esc(displayId())}</p></div>`;
- const ph=`<div class="ph"><img src="${esc(p.src)}" alt=""></div>`;
+ const ph=collageHtml(pg);
  return `<div class="split ${pg.template}">${pg.template==="lr"?ph+txt:txt+ph}</div>${foot(i,pg.label)}`}
 function adCopy(p){const c=captionParts(p.caption),t=(c.title+" "+c.body+" "+c.tags);
  if(/레드|빨강|red|rouge/i.test(t))return{brand:"ROUGE ATELIER",line:"레드는, 설명이 필요 없다",sub:c.title+" — 오늘의 색이 곧 오늘의 태도."};
@@ -363,13 +426,14 @@ function render(){updatePublishState();
  $("#pageNo").textContent=(curPage+1)+" / "+pages.length+(pinned.has(curPage)?" · 고정됨":"");
  $("#pageThumbs").innerHTML=pages.map((pg,i)=>`<button data-go="${i}" class="${i===curPage?"on":""}"><span>${String(i+1).padStart(2,"0")}</span>${esc(pg.label)}</button>`).join("");
  document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{curPage=+b.dataset.go;showAll=false;$("#allBtn").textContent="전체 보기";render()}));
- document.querySelectorAll(".page .ph img").forEach(img=>img.addEventListener("click",()=>{
+ document.querySelectorAll(".page .ph img,.page .collage img").forEach(img=>img.addEventListener("click",()=>{
   const lb=$("#lightbox");lb.querySelector("img").src=img.src;lb.classList.add("on")}));
  initQr()}
 function newLayout(onlyPage){buildDeck();
  if(onlyPage==null){combo++;buildPages(true)}
  else if(pages[onlyPage]){pages[onlyPage].template=pick(TEMPLATES[pages[onlyPage].kind]);
-  pages[onlyPage].photo=Math.floor(Math.random()*Math.max(1,deck.length))}
+  pages[onlyPage].photo=Math.floor(Math.random()*Math.max(1,deck.length));
+  pages[onlyPage].layers=makeLayers()}
  applyStyle();render()}
 function renderThumbs(){$("#thumbs").innerHTML=photos.map((p,i)=>`<div class="thumb">
  <img src="${esc(p.src)}" alt=""><textarea data-i="${i}" placeholder="캡션 첫 줄이 제목이 돼요">${esc(p.caption)}</textarea>
@@ -381,13 +445,42 @@ function renderThumbs(){$("#thumbs").innerHTML=photos.map((p,i)=>`<div class="th
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
  document.querySelectorAll(".tabpane").forEach(p=>p.classList.toggle("on",p.id==="pane-"+b.dataset.tab))}));
+
+/* 업로드 사진 글 생성: 파일명을 쓰지 않고 사진 분위기(밝기·채도·색온도)에 맞춰 임의 생성 */
+const MOODS={
+ dark:{t:["밤의 얼굴","어둠 속에서 선명해지는 것","조용한 카리스마","그림자가 만든 표정"],
+  b:["빛이 닿는 곳만으로 충분했던 순간.","어둠은 배경일 뿐, 주인공은 표정이다.","낮보다 솔직해지는 시간의 기록."],tag:"#밤무드 #무드사진"},
+ bright:{t:["빛이 좋던 오후","햇살 아래의 하루","맑은 날의 기록","바람과 빛 사이"],
+  b:["햇살이 머물던 자리에서.","가볍게 웃고, 오래 기억되는 날.","빛이 가장 예쁘게 닿던 순간."],tag:"#햇살 #오후의기록"},
+ vivid:{t:["색이 말하는 날","선명한 오늘","컬러풀한 순간","눈에 띄는 하루"],
+  b:["색감이 먼저 말을 걸어온 장면.","오늘의 색은 단연 이 색.","선명해서 더 오래 남는 기억."],tag:"#컬러무드 #선명한하루"},
+ calm:{t:["차분한 계절","조용한 오후","담백한 하루","여백이 있는 순간"],
+  b:["서두르지 않아도 되는 날의 표정.","담백함이 가장 세련된 선택일 때.","조용히, 그러나 확실하게."],tag:"#차분한무드 #여백"},
+ warm:{t:["따뜻한 빛의 계절","노을빛 오후","온기가 남은 장면","황금빛 순간"],
+  b:["해가 기울 때 가장 솔직해지는 표정.","따뜻한 색이 마음을 먼저 데운다.","노을이 만든 가장 부드러운 프레임."],tag:"#골든아워 #따뜻한빛"}};
+function moodCaption(src){return new Promise(res=>{
+ const img=new Image();
+ img.onload=()=>{try{
+  const c=document.createElement("canvas");c.width=c.height=32;const x=c.getContext("2d");
+  x.drawImage(img,0,0,32,32);const d=x.getImageData(0,0,32,32).data;
+  let lum=0,sat=0,warm=0,n=0;
+  for(let i=0;i<d.length;i+=4){const r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255;
+   lum+=.2126*r+.7152*g+.0722*b;sat+=Math.max(r,g,b)-Math.min(r,g,b);warm+=r-b;n++}
+  lum/=n;sat/=n;warm/=n;
+  const key=lum<.34?"dark":warm>.16?"warm":sat>.30?"vivid":lum>.62?"bright":"calm";
+  const m=MOODS[key];
+  res(pick(m.t)+"\n"+pick(m.b)+" "+m.tag);
+ }catch(e){const m=MOODS.calm;res(pick(m.t)+"\n"+pick(m.b)+" "+m.tag)}};
+ img.onerror=()=>{const m=MOODS.calm;res(pick(m.t)+"\n"+pick(m.b)+" "+m.tag)};
+ img.src=src})}
 function resize(file){return new Promise(res=>{const img=new Image();const url=URL.createObjectURL(file);
  img.onload=()=>{const max=1400,scale=Math.min(1,max/Math.max(img.width,img.height));
   const c=document.createElement("canvas");c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
   c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
   res(c.toDataURL("image/jpeg",.85))};img.onerror=()=>res(url);img.src=url})}
-$("#fileInput").addEventListener("change",async e=>{for(const f of e.target.files)
- photos.push({src:await resize(f),caption:f.name.replace(/\.[^.]+$/,"")});
+$("#fileInput").addEventListener("change",async e=>{for(const f of e.target.files){
+ const src=await resize(f);
+ photos.push({src,caption:await moodCaption(src)})}
  usedCount=photos.length;renderThumbs();buildDeck();buildPages(false);applyStyle();render();
  toast(photos.length+"장으로 "+pages.length+"페이지 잡지를 만들었어요")});
 $("#sampleBtn").addEventListener("click",()=>{photos=SAMPLE.map(([src,caption])=>({src,caption}));
