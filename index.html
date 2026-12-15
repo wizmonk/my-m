@@ -249,7 +249,7 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
     </div>
     <div class="posttools"><button id="postSelectAll" type="button">전체 선택</button><button id="postSelectNone" type="button">선택 해제</button></div>
     <div class="postlist" id="postList"></div>
-    <p class="notice">선택한 게시물의 사진만 등록돼요. 체크를 바꾸면 선택한 게시물의 사진 전부(캐러셀 포함)와 캡션이 바로 지면에 반영되고, 선택을 푼 게시물은 ‘내 사진 올리기’에서도 지워져요. 기간·검색어로 검색하면 해당 게시물만 목록에 나와요.</p>
+    <p class="notice">선택한 게시물의 사진만 등록돼요. 체크를 바꾸면 선택한 게시물의 사진 전부(캐러셀 포함)와 캡션이 바로 지면에 반영되고, 선택을 푼 게시물은 ‘내 사진 올리기’에서도 지워져요. 기간·검색어로 검색하면 해당 게시물만 목록에 나오고, 그 게시물의 사진이 바로 등록돼 지면에 반영돼요. 초기화하면 전체 게시물로 돌아가요.</p>
    </div>
    <button class="btn sub" id="igLoadBtn" hidden>게시물 다시 불러오기</button>
    <button class="btn sub" id="igLogoutBtn" hidden>연결 해제</button>
@@ -282,6 +282,7 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
     <button data-style="c">C 바자형<small>크림·골드 여백</small></button>
    </div>
    <p id="styleHint">사진 톤을 분석해 어울리는 스타일을 골라요.</p>
+   <button class="btn sub" id="photoShuffleBtn2">🖼️ 사진 순서 셔플</button>
    <button class="btn sub" id="shuffleBtn2">🔀 랜덤 레이아웃 다시 뽑기</button>
    <div class="combo" id="comboLabel">조합 1번</div>
    <button class="btn" id="pdfBtn2" disabled>📕 PDF 저장 = 발행</button>
@@ -297,8 +298,9 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
    <button id="allBtn">전체 보기</button></div>
   <div class="pagethumbs" id="pageThumbs"></div>
   <div class="toolbar">
-   <button id="shuffleBtn">🔀 랜덤 다시 뽑기</button>
-   <button id="pageShuffleBtn">이 페이지만 셔플</button>
+   <button id="photoShuffleBtn">🖼️ 사진 셔플</button>
+   <button id="shuffleBtn">🔀 레이아웃 셔플</button>
+   <button id="pageShuffleBtn">이 페이지 레이아웃 셔플</button>
    <button id="pinBtn">📌 이 페이지 고정</button>
    <button class="primary" id="pdfBtn" disabled>📕 PDF 저장 = 발행</button>
   </div>
@@ -377,18 +379,20 @@ function layerPhoto(pg,L){
   return pg.group.photos[((L.off%pg.group.photos.length)+pg.group.photos.length)%pg.group.photos.length];
  return photoAt(pg.photo+L.off)}
 /* 최대 10페이지: 표지·목차·광고·화보×5·광고·뒷표지. 사진 부족 시 화보부터 축소 */
-function buildPages(keepTemplates){
+function buildPages(keepTemplates,keepAllTemplates){
  const groups=deckGroups();
  const picCount=Math.min(5,Math.max(1,groups.length));
  const seq=[["cover","표지"],["toc","목차"],["ad","가상 광고"]];
  const pics=Array.from({length:picCount},(_,i)=>["pic","화보 "+(i+1)]);
  seq.push(...pics.slice(0,3),["ad","가상 광고"],...pics.slice(3),["back","뒷표지"]);
  pages=seq.map(([kind,label],i)=>{
-  const prev=keepTemplates&&pages[i]&&pages[i].kind===kind?pages[i]:null;
-  const pinnedPage=keepTemplates&&pinned.has(i)&&prev;
+  const prev=(keepTemplates||keepAllTemplates)&&pages[i]&&pages[i].kind===kind?pages[i]:null;
+  const pinnedPage=(keepTemplates||keepAllTemplates)&&pinned.has(i)&&prev;
   const group=groups.length?groups[i%groups.length]:null;
   return {kind,label,group,photo:group?group.deckIndex:i,
-   template:pinnedPage?prev.template:pick(TEMPLATES[kind]),
+   // 사진 셔플(keepAllTemplates)은 레이아웃 템플릿을 그대로 두고 사진 순서만 바꾼다.
+   // 레이어는 새 게시물 사진 수·분위기에 맞춰 다시 만든다.
+   template:(pinnedPage||keepAllTemplates)&&prev?prev.template:pick(TEMPLATES[kind]),
    layers:pinnedPage?prev.layers:makeLayers(group)}});
  if(curPage>=pages.length)curPage=pages.length-1}
 function analyzeStyle(cb){const src=photoAt(0).src;if(!src)return cb("a");
@@ -708,7 +712,11 @@ $("#clearBtn").addEventListener("click",()=>{photos=[];deck=[];pages=[];usedCoun
  igPosts=[];selectedPostIds.clear();preserveOrder=false;resetPostFilter();renderPostSelection();renderThumbs();render()});
 $("#countMinus").addEventListener("click",()=>{usedCount=Math.max(1,(usedCount||photos.length)-1);buildDeck();buildPages(false);render()});
 $("#countPlus").addEventListener("click",()=>{usedCount=Math.min(photos.length,(usedCount||0)+1);buildDeck();buildPages(false);render()});
-$("#excludeUsed").addEventListener("change",()=>{buildDeck();buildPages(false);render()});
+$("#excludeUsed").addEventListener("change",()=>{
+ // 업로드 사진은 이전 발행 제외 설정을 바꾸면 그 기준(새 사진 우선)으로 다시 뽑는다.
+ // 인스타 선택 게시물은 고른 순서·사진 셔플 순서를 유지한다.
+ if(!igPosts.length)preserveOrder=false;
+ buildDeck();buildPages(false);render()});
 $("#styleSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
  styleMode=b.dataset.style;document.querySelectorAll("#styleSeg button").forEach(x=>x.classList.toggle("on",x===b));
  if(styleMode!=="auto")$("#styleHint").textContent="직접 고른 스타일을 써요. 사진 배치와 글은 그대로예요.";
@@ -717,6 +725,27 @@ document.querySelector('#styleSeg button[data-style="auto"]').classList.add("on"
 const reshuffle=()=>{newLayout();toast("랜덤 레이아웃 조합 "+combo+"번으로 다시 뽑았어요")};
 $("#shuffleBtn").addEventListener("click",reshuffle);
 $("#shuffleBtn2").addEventListener("click",reshuffle);
+/* 사진 셔플: 레이아웃은 그대로 두고 사진 순서만 섞는다.
+   인스타 게시물은 게시물 단위로 섞어 캡션과 사진 짝, 캐러셀 내부 순서를 지킨다.
+   업로드·샘플 사진은 한 장씩 섞는다. */
+function shufflePhotos(){
+ if(!photos.length){toast("먼저 사진을 올려 잡지를 만들어 주세요");return}
+ const groups=[],seen=new Map();
+ photos.forEach((p,i)=>{
+  const id=p.post_id||p.postId||("single:"+i);
+  if(!seen.has(id)){seen.set(id,[]);groups.push(seen.get(id))}
+  seen.get(id).push(p)});
+ if(groups.length<2){toast("셔플할 게시물·사진이 2개 이상 필요해요");return}
+ let next=shuffled(groups);
+ for(let tries=0;tries<10&&next.every((g,i)=>g===groups[i]);tries++)next=shuffled(groups);
+ if(next.every((g,i)=>g===groups[i]))next=[groups[1],groups[0],...groups.slice(2)];
+ photos=next.flat();
+ preserveOrder=true; // 섞은 순서를 레이아웃 셔플·다시 그리기에서도 유지
+ curPage=0;
+ renderThumbs();buildDeck();buildPages(false,true);applyStyle();render();
+ toast("사진 순서를 섞었어요. 표지부터 새 순서로 보여줘요")}
+$("#photoShuffleBtn").addEventListener("click",shufflePhotos);
+$("#photoShuffleBtn2").addEventListener("click",shufflePhotos);
 $("#pageShuffleBtn").addEventListener("click",()=>newLayout(curPage));
 $("#pinBtn").addEventListener("click",()=>{pinned.has(curPage)?pinned.delete(curPage):pinned.add(curPage);render();
  toast(pinned.has(curPage)?"이 페이지를 고정했어요":"고정을 풀었어요")});
@@ -867,16 +896,16 @@ function renderPostSelection(){
              :selectedPostIds.delete(box.dataset.postCheck);
    updatePostSummary();
    clearTimeout(applyTimer);applySelectedPosts()}))}
-function applySelectedPosts(){
+function applySelectedPosts(emptyMessage){
  const selected=igPosts.filter(x=>selectedPostIds.has(x.id));
  preserveOrder=true;
  // 선택한 게시물의 사진만 등록한다. 업로드/샘플/선택 해제한 게시물 사진은 전부 지운다.
  photos=selected.flatMap(post=>post.photos.map(p=>
   ({...p,caption:post.caption,post_id:post.id,post_key:post.key,source:"ig"})));
- usedCount=photos.length;pinned.clear();
+ usedCount=photos.length;pinned.clear();curPage=0;
  renderThumbs();
  if(!photos.length){deck=[];pages=[];render();
-  toast("게시물을 하나 이상 선택해 주세요");return}
+  toast(emptyMessage||"게시물을 하나 이상 선택해 주세요");return}
  buildDeck();buildPages(false);applyStyle();render()}
 $("#postSelectAll").addEventListener("click",()=>{
  filteredPosts().forEach(x=>selectedPostIds.add(x.id));
@@ -889,12 +918,25 @@ function runPostSearch(){
  const keyword=$("#postKeyword").value.trim();
  if(from&&to&&from>to){toast("시작일이 종료일보다 늦어요. 기간을 확인해 주세요");return}
  postFilter={from,to,keyword};
+ const results=filteredPosts();
+ // 검색 결과 자체를 선택으로 확정한다. 목록만 거르면 등록 사진·지면이 이전 선택
+ // 그대로 남아 "검색된 사진이 반영되지 않는" 상태가 되기 때문이다.
+ // 검색 후 개별 체크 해제로 더 좁힐 수 있다.
+ selectedPostIds=new Set(results.map(x=>x.id));
  renderPostSelection();
- const n=filteredPosts().length;
- toast(n?"조건에 맞는 게시물 "+n+"개를 보여줘요":"조건에 맞는 게시물이 없어요")}
+ applySelectedPosts("조건에 맞는 게시물이 없어요. 기간이나 검색어를 바꿔 다시 검색해 주세요");
+ if(results.length){
+  const photoCount=results.reduce((n,x)=>n+x.photos.length,0);
+  toast("검색된 게시물 "+results.length+"개·사진 "+photoCount+"장을 지면에 반영했어요")}}
 $("#postSearchBtn").addEventListener("click",runPostSearch);
 $("#postSearchReset").addEventListener("click",()=>{
- resetPostFilter();renderPostSelection();toast("검색 조건을 지우고 전체 게시물을 보여줘요")});
+ resetPostFilter();
+ if(!igPosts.length){renderPostSelection();toast("검색 조건을 지웠어요");return}
+ // 초기화도 전체 게시물 선택으로 확정해 지면까지 되돌린다(목록만 되돌리면
+ // 검색으로 좁힌 사진이 지면에 그대로 남는다).
+ selectedPostIds=new Set(igPosts.map(x=>x.id));
+ renderPostSelection();applySelectedPosts();
+ toast("검색 조건을 지우고 전체 게시물 "+igPosts.length+"개를 지면에 반영했어요")});
 ["postFrom","postTo","postKeyword"].forEach(id=>
  document.getElementById(id).addEventListener("keydown",e=>{
   if(e.key==="Enter"){e.preventDefault();runPostSearch()}}));
