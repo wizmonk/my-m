@@ -11,7 +11,7 @@
 // 토큰 원문/앱 시크릿은 브라우저로 절대 내려보내지 않는다.
 'use strict';
 const crypto = require('crypto');
-const { instagramConfig, supabaseConfig, supabaseRequest, encryptToken,
+const { instagramConfig, supabaseConfig, supabaseRequest, supabaseErrorInfo, encryptToken,
   setSessionCookie, readOAuthState, clearStateCookie, graphBase,
   fetchGrantedPermissions, fetchAssignedInstagramAccounts,
   fetchInstagramProfile } = require('../_lib');
@@ -115,15 +115,41 @@ module.exports = async function handler(req, res) {
       token_expires_at: tokenExpiresAt,
       updated_at: new Date().toISOString(),
     };
-    const { response } = await supabaseRequest(db,
+    let { response, data } = await supabaseRequest(db,
       'mym_accounts?on_conflict=ig_user_id', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
         body: JSON.stringify(row),
       });
+    if (!response.ok && [400, 409, 422].includes(response.status)) {
+      // upsert 추론이 막힌 경우를 위한 우회: 수정 먼저, 없으면 삽입.
+      console.error('mym_accounts upsert fallback:', response.status,
+        supabaseErrorInfo(data));
+      const patched = await supabaseRequest(db,
+        'mym_accounts?ig_user_id=eq.' + encodeURIComponent(row.ig_user_id), {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify(row),
+        });
+      if (patched.response.ok && Array.isArray(patched.data) && patched.data.length) {
+        response = patched.response; data = patched.data;
+      } else if (patched.response.ok) {
+        const inserted = await supabaseRequest(db, 'mym_accounts', {
+          method: 'POST',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify(row),
+        });
+        response = inserted.response; data = inserted.data;
+      } else {
+        response = patched.response; data = patched.data;
+      }
+    }
     if (!response.ok) {
-      console.error('mym_accounts upsert failed:', response.status);
-      return redirect(res, '/?ig=db_error');
+      const info = supabaseErrorInfo(data);
+      console.error('mym_accounts save failed:', response.status, info);
+      const code = info.code && /^[A-Za-z0-9_]+$/.test(info.code)
+        ? '&dbcode=' + encodeURIComponent(info.code) : '';
+      return redirect(res, '/?ig=db_error' + code);
     }
     if (!setSessionCookie(res, selected.ig_user_id)) {
       return redirect(res, '/?ig=not_configured');
