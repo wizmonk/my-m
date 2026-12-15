@@ -13,8 +13,10 @@ const crypto = require('crypto');
 function env(name) { return (process.env[name] || '').trim(); }
 
 function supabaseConfig() {
-  const url = env('SUPABASE_URL').replace(/\/+$/, '');
-  const key = env('SUPABASE_SERVICE_ROLE_KEY');
+  // 실수로 붙인 따옴표와 /rest/v1 접미사를 걷어낸다 (이중 경로 방지).
+  const url = env('SUPABASE_URL').replace(/^["']|["']$/g, '')
+    .replace(/\/+$/, '').replace(/\/rest\/v1$/, '');
+  const key = env('SUPABASE_SERVICE_ROLE_KEY').replace(/^["']|["']$/g, '');
   if (!url || !key) return null;
   try { new URL(url); } catch (_) { return null; }
   return { url, key };
@@ -100,16 +102,33 @@ function sendJson(res, status, payload, cacheControl) {
 
 async function supabaseRequest(config, path, options) {
   const opts = Object.assign({ signal: AbortSignal.timeout(8000) }, options || {});
-  opts.headers = Object.assign({
-    apikey: config.key,
-    Authorization: 'Bearer ' + config.key,
-    'Content-Type': 'application/json',
-  }, (options && options.headers) || {});
+  // 새 Supabase API 키(sb_secret_…/sb_publishable_…)는 JWT가 아니라서
+  // Authorization: Bearer로 보내면 401(Invalid API key)이 난다. apikey 헤더만 쓴다.
+  // 옛 service_role JWT(eyJ…)는 apikey + Bearer 둘 다 보낸다.
+  const headers = { apikey: config.key, 'Content-Type': 'application/json' };
+  if (!/^sb_(secret|publishable)_/.test(config.key)) {
+    headers.Authorization = 'Bearer ' + config.key;
+  }
+  opts.headers = Object.assign(headers, (options && options.headers) || {});
   const response = await fetch(config.url + '/rest/v1/' + path, opts);
   const text = await response.text();
   let data = null;
   if (text) { try { data = JSON.parse(text); } catch (_) { data = null; } }
+  if (!response.ok) {
+    // 원인 파악용 로그: 키/토큰은 절대 남기지 않고 PostgREST 오류 코드·메시지만.
+    const info = supabaseErrorInfo(data);
+    console.error('Supabase request failed:', opts.method || 'GET',
+      String(path).split('?')[0], 'status', response.status,
+      'code', info.code, 'message', info.message, 'hint', info.hint);
+  }
   return { response, data };
+}
+
+// PostgREST 오류 본문에서 안전한 진단 정보만 뽑는다.
+function supabaseErrorInfo(data) {
+  const clean = (v) => (v == null ? null : String(v).slice(0, 300));
+  if (!data || typeof data !== 'object') return { code: null, message: null, hint: null };
+  return { code: clean(data.code), message: clean(data.message), hint: clean(data.hint) };
 }
 
 function upstreamError(res, context, status) {
@@ -195,12 +214,22 @@ function clearStateCookie(res) {
 
 /* ---- 인스타 액세스 토큰 암호화 저장 (AES-256-GCM) ---- */
 function encryptionKey() {
-  const raw = env('TOKEN_ENCRYPTION_KEY');
+  const raw = env('TOKEN_ENCRYPTION_KEY').replace(/^["']|["']$/g, '').replace(/\s+/g, '');
   if (!raw) return null;
   let key = null;
   if (/^[0-9a-fA-F]{64}$/.test(raw)) key = Buffer.from(raw, 'hex');
-  else { try { key = Buffer.from(raw, 'base64'); } catch (_) { key = null; } }
-  return key && key.length === 32 ? key : null;
+  else if (/^[A-Za-z0-9+/_-]+={0,2}$/.test(raw)) {
+    try { key = Buffer.from(raw, 'base64url'); } catch (_) { key = null; }
+  }
+  if ((!key || key.length !== 32) && Buffer.byteLength(raw, 'utf8') === 32) {
+    key = Buffer.from(raw, 'utf8'); // 32자 원문 키도 허용
+  }
+  if (!key || key.length !== 32) {
+    console.error('TOKEN_ENCRYPTION_KEY format invalid: need 32 bytes ' +
+      '(hex 64 chars or base64), got length', raw.length);
+    return null;
+  }
+  return key;
 }
 function encryptToken(plain) {
   const key = encryptionKey();
@@ -266,7 +295,7 @@ async function getUsedPhotoKeys(config, igUserId) {
 }
 
 module.exports = {
-  env, supabaseConfig, instagramConfig, sendJson, supabaseRequest, upstreamError,
+  env, supabaseConfig, instagramConfig, sendJson, supabaseRequest, supabaseErrorInfo, upstreamError,
   notConfigured, readSession, setSessionCookie, clearSessionCookie,
   setStateCookie, readOAuthState, clearStateCookie,
   encryptToken, decryptToken, rateLimited, parseBody, getAccount, getUsedPhotoKeys,
