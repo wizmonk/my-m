@@ -48,6 +48,11 @@ async function handlePost(req, res, db) {
   const { account, error } = await getAccount(db, session.igUserId);
   if (error) return upstreamError(res, 'GET mym_accounts', error);
   if (!account) return sendJson(res, 401, { ok: false, error: 'not_connected' });
+  if (account.account_type !== 'unified') {
+    // 옛 Instagram Login 연결은 통합 로그인으로 다시 연결해야 발행할 수 있다.
+    return sendJson(res, 401, { ok: false, error: 'reconnect_required',
+      message: '연결 방식이 바뀌었어요. 인스타그램 본인 계정을 다시 연결해 주세요.' });
+  }
 
   const body = parseBody(req);
   if (body === null) return sendJson(res, 400, { ok: false, error: 'invalid_json' });

@@ -3,7 +3,10 @@
 // - SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY : My.M 전용 Supabase 프로젝트
 // - SESSION_SECRET        : 세션 쿠키 서명용 긴 무작위 문자열
 // - TOKEN_ENCRYPTION_KEY  : 인스타 토큰 암호화용 32바이트 키 (hex 64자 또는 base64)
-// - INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET, INSTAGRAM_REDIRECT_URI
+// - INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET, INSTAGRAM_CONFIG_ID, INSTAGRAM_REDIRECT_URI
+//   (Meta 통합 로그인 = Facebook Login for Business 구성. 권한은 구성에 고정되며
+//    읽기 전용이면 instagram_basic. instagram_business_basic은 옛 Instagram
+//    Login 권한명이라 통합 로그인 구성에서는 동작하지 않는다.)
 'use strict';
 const crypto = require('crypto');
 
@@ -20,9 +23,73 @@ function supabaseConfig() {
 function instagramConfig() {
   const appId = env('INSTAGRAM_APP_ID');
   const appSecret = env('INSTAGRAM_APP_SECRET');
+  const configId = env('INSTAGRAM_CONFIG_ID');
   const redirectUri = env('INSTAGRAM_REDIRECT_URI');
-  if (!appId || !appSecret || !redirectUri) return null;
-  return { appId, appSecret, redirectUri };
+  if (!appId || !appSecret || !configId || !redirectUri) return null;
+  return { appId, appSecret, configId, redirectUri };
+}
+
+/* ---- Meta Graph API (통합 로그인: graph.facebook.com) ---- */
+function graphVersion() {
+  const v = env('GRAPH_API_VERSION');
+  return /^v\d+\.\d+$/.test(v) ? v : 'v27.0';
+}
+function graphBase() { return 'https://graph.facebook.com/' + graphVersion(); }
+
+// 토큰은 Authorization 헤더로만 보낸다 (URL/로그에 남기지 않는다).
+async function graphGet(accessToken, path, params) {
+  const url = new URL(graphBase() + '/' + String(path).replace(/^\/+/, ''));
+  Object.entries(params || {}).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
+  });
+  const response = await fetch(url, {
+    headers: { Authorization: 'Bearer ' + accessToken },
+    signal: AbortSignal.timeout(10000),
+  });
+  const data = await response.json().catch(() => null);
+  return { response, data, ok: response.ok && !(data && data.error) };
+}
+
+// 통합 로그인 토큰이 실제로 받은 권한 목록. 조회 자체가 실패하면 null.
+async function fetchGrantedPermissions(accessToken) {
+  try {
+    const { ok, data } = await graphGet(accessToken, 'me/permissions');
+    if (!ok || !data || !Array.isArray(data.data)) return null;
+    return data.data.filter((p) => p && p.status === 'granted')
+      .map((p) => String(p.permission || '')).filter(Boolean);
+  } catch (_) { return null; }
+}
+
+// 동의 과정에서 공유된 인스타그램 계정 목록 (본인 계정 확인의 근거).
+// /me는 시스템 사용자라 인스타 계정이 아니므로 이 목록으로 확인한다.
+async function fetchAssignedInstagramAccounts(accessToken) {
+  const accounts = new Map();
+  let after;
+  for (let page = 0; page < 20; page++) {
+    const { response, data, ok } = await graphGet(accessToken,
+      'me/assigned_instagram_accounts', { fields: 'id,username', limit: 100, after });
+    if (!ok || !data || !Array.isArray(data.data)) {
+      return { error: response.status, accounts: null };
+    }
+    data.data.forEach((a) => {
+      if (a && a.id != null) {
+        accounts.set(String(a.id),
+          { ig_user_id: String(a.id), username: a.username ? String(a.username) : null });
+      }
+    });
+    const next = data.paging && data.paging.cursors && data.paging.cursors.after;
+    if (!data.data.length || !next || next === after) break;
+    after = next;
+  }
+  return { accounts: [...accounts.values()] };
+}
+
+async function fetchInstagramProfile(accessToken, igUserId) {
+  const { response, data, ok } = await graphGet(accessToken,
+    encodeURIComponent(igUserId),
+    { fields: 'id,username,name,profile_picture_url,media_count' });
+  if (!ok || !data || !data.username) return { error: response.status, profile: null };
+  return { profile: data };
 }
 
 function sendJson(res, status, payload, cacheControl) {
@@ -102,16 +169,24 @@ function clearSessionCookie(res) {
   res.setHeader('Set-Cookie', sessionCookieHeader('', 0));
 }
 
-/* OAuth state(CSRF) 쿠키 */
+/* OAuth state(CSRF) 쿠키. 화면에 입력한 아이디 힌트도 함께 담아, 콜백에서
+   공유된 계정 목록에 그 아이디가 있는지 대조한다 (엉뚱한 계정 연결 방지). */
 const STATE_COOKIE = 'mym_oauth_state';
-function setStateCookie(res, state) {
-  res.setHeader('Set-Cookie', STATE_COOKIE + '=' + encodeURIComponent(state) +
+function setStateCookie(res, state, usernameHint) {
+  const value = b64url(JSON.stringify({ s: state, u: usernameHint || null }));
+  res.setHeader('Set-Cookie', STATE_COOKIE + '=' + encodeURIComponent(value) +
     '; Path=/api/instagram; HttpOnly; Secure; SameSite=Lax; Max-Age=600');
 }
-function readStateCookie(req) {
+function readOAuthState(req) {
   const cookie = (req.headers && req.headers.cookie) || '';
   const m = cookie.match(new RegExp('(?:^|;\\s*)' + STATE_COOKIE + '=([^;]+)'));
-  return m ? decodeURIComponent(m[1]) : null;
+  if (!m) return null;
+  try {
+    const data = JSON.parse(Buffer.from(decodeURIComponent(m[1]), 'base64url').toString('utf8'));
+    if (!data || !data.s) return null;
+    return { state: String(data.s),
+      usernameHint: data.u ? String(data.u) : null };
+  } catch (_) { return null; }
 }
 function clearStateCookie(res) {
   res.setHeader('Set-Cookie', STATE_COOKIE +
@@ -193,6 +268,8 @@ async function getUsedPhotoKeys(config, igUserId) {
 module.exports = {
   env, supabaseConfig, instagramConfig, sendJson, supabaseRequest, upstreamError,
   notConfigured, readSession, setSessionCookie, clearSessionCookie,
-  setStateCookie, readStateCookie, clearStateCookie,
+  setStateCookie, readOAuthState, clearStateCookie,
   encryptToken, decryptToken, rateLimited, parseBody, getAccount, getUsedPhotoKeys,
+  graphVersion, graphBase, graphGet, fetchGrantedPermissions,
+  fetchAssignedInstagramAccounts, fetchInstagramProfile,
 };
