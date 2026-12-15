@@ -352,11 +352,14 @@ let pinned=new Set(), pages=[]; // {kind,label,template,photo}
 const TEMPLATES={cover:["band","band2","side"],toc:["toc","quote","split"],
  pic:["full","lr","rl"],ad:["classic","minimal"],back:["qr","quote"]};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-/* 미니미 스티커 20종: 생성 그리드에서 분리한 외부 흰 테두리 투명 PNG (assets/mini/).
-   빨간 가디건 10종과 회색 스웨터 10종을 섞어서 랜덤 표출한다(모두 같은 미니미). */
+/* 미니미 스티커 60종: 생성 그리드에서 분리한 외부 흰 테두리 투명 PNG (assets/mini/).
+   빨간 가디건 10종·회색 스웨터 10종과 추가 4종류 각 10종(mini1~mini4)을
+   모두 섞어서 랜덤 표출한다. */
 const MINI_STICKERS=[
  ...Array.from({length:10},(_,i)=>({file:`red-${i+1}.png`,label:`빨간 가디건 ${i+1}`})),
- ...Array.from({length:10},(_,i)=>({file:`gray-${i+1}.png`,label:`회색 스웨터 ${i+1}`}))];
+ ...Array.from({length:10},(_,i)=>({file:`gray-${i+1}.png`,label:`회색 스웨터 ${i+1}`})),
+ ...[1,2,3,4].flatMap(g=>Array.from({length:10},(_,i)=>
+   ({file:`mini${g}-${String(i+1).padStart(2,"0")}.png`,label:`미니미 ${g}종류 ${i+1}`})))];
 const miniStickerSrc=f=>"assets/mini/"+f;
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),3400)}
 function instaId(){return $("#instaId").value.trim().replace(/^@/,"")}
@@ -914,7 +917,7 @@ function minimiHtml(pg,mood,seed,side){
  const caption=pg.group?pg.group.caption:"";
  const pose=minimiPose(caption,mood,pal);
  const rot=Math.round(rngOf(seed+99)()*4-2);
- // 생성 미니미 스티커 20종(빨간·회색 섞음, 흰 테두리) 중 하나를 시드 기반으로 랜덤 배치(셔플하면 바뀐다).
+ // 생성 미니미 스티커 60종(전부 섞음, 흰 테두리) 중 하나를 시드 기반으로 랜덤 배치(셔플하면 바뀐다).
  // 스티커를 못 불러오면 기존 SVG 미니미로 대체한다.
  const sticker=MINI_STICKERS[Math.floor(rngOf(seed+1234)()*MINI_STICKERS.length)];
  return `<div class="minimi ${side}" data-minimi-key="${key}" data-mood="${esc(mood)}" data-seed="${seed}" data-pose="${pose}"
