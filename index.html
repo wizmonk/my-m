@@ -140,7 +140,7 @@ html[data-style="b"] .band .mast{letter-spacing:-.02em}
 
 /* 레이어 사진 구성: 사진 1~4장, 크기 랜덤, 살짝 겹침.
    얼굴 보호: 메인 사진의 상단(얼굴 영역)에는 어떤 레이어도 올리지 않는다.
-   보조 사진은 하단 좌/우 모서리에만 배치하고, 각 사진도 상단 기준 크롭으로 얼굴이 잘리지 않게 한다. */
+   보조 사진은 하단 좌/우 모서리에만 배치하고, 원본 전체(contain)를 기준으로 이동·확대한다. */
 .collage{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--cream)}
 .collage .layer{position:absolute;overflow:hidden;box-shadow:0 10px 26px rgba(0,0,0,.35);background:#fff}
 .collage .layer img{width:100%;height:100%;object-fit:cover;object-position:center top;cursor:zoom-in}
@@ -262,6 +262,21 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 .minisel b{font-size:13px;flex:1;min-width:0}
 .autominicheck{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;font-weight:700;color:var(--muted)}
 .autominicheck input{width:17px;height:17px;accent-color:var(--accent)}
+/* 스티커 관리: 내 스티커 업로드·목록 켜기/끄기·삭제·이름 바꾸기 (브라우저 저장) */
+.stickermgr{border:1px solid #e2d6bd;border-radius:14px;background:#fffdf7;padding:12px 14px;margin-top:14px}
+.stickermgr p{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.55}
+.stickermgr input[type=file]{margin-top:10px}
+.stickermgr input[type=search]{width:100%;padding:10px 12px;border:1.5px solid #cbbfa8;border-radius:10px;font-size:14px;background:#fff;font-family:inherit;margin-top:10px}
+.stickerlist{max-height:340px;overflow-y:auto;margin-top:10px;display:grid;gap:6px}
+.stickerrow{display:flex;align-items:center;gap:8px;border:1px solid #eee3cd;border-radius:10px;padding:6px 8px;background:#fff}
+.stickerrow.off{opacity:.48}
+.stickerrow img{width:36px;height:44px;object-fit:contain;flex:none}
+.stickerrow input[type=text]{flex:1;min-width:0;padding:8px 9px;border:1.5px solid #e8ddc8;border-radius:8px;font-size:13px;background:#fff;font-family:inherit;margin-top:0}
+.stickerrow .kind{font-size:11px;font-weight:800;color:var(--muted);flex:none}
+.stickerrow label{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:var(--muted);flex:none}
+.stickerrow input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent)}
+.stickerrow button{border:1.5px solid #cbbfa8;background:#fff;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:800;flex:none}
+.stickerrow button:disabled{opacity:.4;cursor:default}
 /* 사진 위 글 블록: 지면(.page) 기준 절대 배치, PDF 캡처에도 그대로 포함 */
 .overlay-copy{position:absolute;transform:translate(-50%,-50%);max-width:86%;z-index:6;pointer-events:none;
  background:rgba(17,17,17,.48);color:#fff;border-radius:12px;padding:10px 16px;text-align:center;
@@ -371,7 +386,7 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 
   <section class="tabpane" id="pane-photo">
    <h2>사진 조정</h2>
-   <p>페이지를 고르면 그 페이지 사진만 열려요. 확대를 중심으로 크기와 초점 위치를 조정해요.</p>
+   <p>페이지를 고르면 그 페이지 사진만 열려요. 확대와 가로·세로 이동으로 보여 줄 위치를 조정해요. 보조 사진은 원본 전체를 기준으로 조정돼요.</p>
    <div id="photoEditor"><p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p></div>
    <button class="btn sub" id="photoResetBtn">사진 조정 모두 초기화</button>
   </section>
@@ -386,6 +401,16 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
   <section class="tabpane" id="pane-mini">
    <h2>미니미</h2>
    <p>페이지를 고르면 그 페이지에 미니미를 넣을 수 있어요. 지면에서 직접 드래그해도 옮길 수 있어요.</p>
+   <div class="stickermgr">
+    <div class="blockhead"><b>스티커 관리</b>
+     <button type="button" class="blockdel" id="stickerListToggle">목록 끄기</button></div>
+    <p>내 스티커 이미지를 올려 목록에 추가할 수 있어요. 이 브라우저에 저장되고, 켜 둔 스티커만 미니미 선택·랜덤·자동 배치에 나와요. 이름 바꾸기와 삭제도 여기서 해요. 기본 스티커는 삭제 대신 꺼 두면 돼요.</p>
+    <input type="file" id="stickerUpload" accept="image/*" multiple aria-label="내 스티커 업로드">
+    <div id="stickerListWrap">
+     <input type="search" id="stickerSearch" placeholder="스티커 이름 검색" aria-label="스티커 이름 검색">
+     <div class="stickerlist" id="stickerManager"></div>
+    </div>
+   </div>
    <div id="miniEditor"><p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p></div>
    <button class="btn sub" id="miniResetBtn">직접 넣은 미니미 모두 지우기</button>
   </section>
@@ -458,7 +483,7 @@ let copyBlockSeq=0;
 let copyOpenPage=0; // 문구 작성에서 펼쳐 둔 페이지(한 번에 한 장만)
 let miniOpenPage=0; // 미니미 탭에서 펼쳐 둔 페이지(한 번에 한 장만)
 let photoOpenPage=0; // 사진 조정 탭에서 펼쳐 둔 페이지(한 번에 한 장만)
-let photoEdits={};  // 페이지별 사진 확대·초점 {페이지번호:{main:{zoom,x,y},aux1:{zoom,x,y,size}}}
+let photoEdits={};  // 페이지별 사진 확대·이동 {페이지번호:{main:{zoom,x,y},aux1:{zoom,x,y,size}}}
 let userMinis={};   // 페이지별 직접 고른 미니미 {페이지번호:[{id,sticker,x,y,size}]}
 let userMiniSeq=0;
 let autoMiniOff={}; // 페이지별 자동 미니미 끄기 {페이지번호:true}
@@ -476,6 +501,45 @@ const MINI_STICKERS=[
  ...[1,2,3,4,5].flatMap(g=>Array.from({length:10},(_,i)=>
    ({file:`mini${g}-${String(i+1).padStart(2,"0")}.png`,label:`미니미 ${g}종류 ${i+1}`})))];
 const miniStickerSrc=f=>"assets/mini/"+f;
+/* 스티커 관리: 기본 70종 + 내 스티커(브라우저 localStorage 저장).
+   스티커 참조는 안정적인 키(기본 b0~b69, 내 스티커 c<id>)로 저장하므로
+   삭제·이름 변경·켜기/끄기 후에도 이미 넣은 미니미가 엉뚱한 스티커로 바뀌지 않는다.
+   내 스티커 이미지는 dataURL이라 화면 렌더와 PDF 캡처에 그대로 포함된다. */
+const CUSTOM_STICKER_KEY="mym_custom_stickers",STICKER_SETTINGS_KEY="mym_sticker_settings";
+function loadJson(key,fallback){try{const v=JSON.parse(localStorage.getItem(key)||"null");return v==null?fallback:v}catch(e){return fallback}}
+let customStickers=loadJson(CUSTOM_STICKER_KEY,[]);
+if(!Array.isArray(customStickers))customStickers=[];
+customStickers=customStickers.filter(x=>x&&x.id&&x.src);
+let stickerSettings=loadJson(STICKER_SETTINGS_KEY,{disabled:[],labels:{}});
+if(!stickerSettings||typeof stickerSettings!=="object")stickerSettings={disabled:[],labels:{}};
+if(!Array.isArray(stickerSettings.disabled))stickerSettings.disabled=[];
+if(!stickerSettings.labels||typeof stickerSettings.labels!=="object")stickerSettings.labels={};
+function saveCustomStickers(){
+ try{localStorage.setItem(CUSTOM_STICKER_KEY,JSON.stringify(customStickers));return true}
+ catch(e){toast("브라우저 저장 공간이 부족해 스티커를 저장하지 못했어요");return false}}
+function saveStickerSettings(){
+ try{localStorage.setItem(STICKER_SETTINGS_KEY,JSON.stringify(stickerSettings));return true}
+ catch(e){toast("스티커 설정을 저장하지 못했어요");return false}}
+function normalizeStickerKey(key){
+ if(typeof key==="number"&&Number.isFinite(key))return "b"+key;
+ return String(key||"")}
+function allStickers(){
+ const disabled=new Set(stickerSettings.disabled);
+ const builtin=MINI_STICKERS.map((st,i)=>{
+  const key="b"+i;
+  return {key,label:stickerSettings.labels[key]||st.label,src:miniStickerSrc(st.file),
+   file:st.file,builtin:true,enabled:!disabled.has(key)}});
+ const custom=customStickers.map(st=>({key:"c"+st.id,id:st.id,
+  label:st.label||"내 스티커",src:st.src,builtin:false,enabled:st.enabled!==false}));
+ return [...custom,...builtin]}
+function enabledStickers(){return allStickers().filter(st=>st.enabled)}
+function stickerByKey(key){
+ key=normalizeStickerKey(key);
+ return allStickers().find(st=>st.key===key)||null}
+function stickerHash(key){
+ const s=normalizeStickerKey(key);let h=0;
+ for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
+ return h}
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),3400)}
 function instaId(){return $("#instaId").value.trim().replace(/^@/,"")}
 function displayId(){return instaId()||"my.m"}
@@ -497,16 +561,19 @@ function shuffled(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(M
    셔플 버튼을 누르면 미니미도 반드시 바뀐다. 렌더링만으로는 바뀌지 않는다. */
 let miniDeck=[],miniDeckCursor=0;
 function drawMiniStickers(count,avoid){
- const blocked=new Set(avoid||[]),out=[];
+ const enabled=enabledStickers().map(st=>st.key);
+ if(!enabled.length)return [];
+ const blocked=new Set((avoid||[]).map(normalizeStickerKey)),out=[];
  let guard=0;
  while(out.length<count&&guard++<1000){
   if(miniDeckCursor>=miniDeck.length){
-   miniDeck=shuffled(MINI_STICKERS.map((_,i)=>i));miniDeckCursor=0}
-  const idx=miniDeck[miniDeckCursor++];
-  if(blocked.has(idx)||out.includes(idx))continue;
-  out.push(idx)}
- for(let i=0;out.length<count&&i<MINI_STICKERS.length;i++)
-  if(!blocked.has(i)&&!out.includes(i))out.push(i);
+   miniDeck=shuffled(enabled);miniDeckCursor=0}
+  const key=miniDeck[miniDeckCursor++];
+  if(!enabled.includes(key)||blocked.has(key)||out.includes(key))continue;
+  out.push(key)}
+ for(const key of enabled){
+  if(out.length>=count)break;
+  if(!blocked.has(key)&&!out.includes(key))out.push(key)}
  return out}
 function buildDeck(){ // 이전 발행 사진 제외 우선, 부족하면 재사용
  const used=usedKeys(), exclude=$("#excludeUsed").checked;
@@ -539,33 +606,42 @@ function pageCopy(pg,i){
  if(pg.kind==="back")
   return mergeCopy({title:"다음 호에서 다시 만나요.",body:"새로 만들면 새로운 발행이에요.",tags:"",full:""},i);
  return pgCaption(pg,i)}
-/* 사진 확대·초점: zoom은 확대율(%), x·y는 확대 중심(초점) 위치(%)다.
-   기본 초점은 얼굴이 주로 있는 위쪽(y 25%)에 둬 확대해도 얼굴이 잘리지 않게 한다.
+/* 사진 확대·이동: zoom은 확대율(%), x·y는 가로·세로 이동 위치(%)다.
+   메인 사진은 틀을 채우는 기존 크롭을 유지하되 object-position으로 원본에서
+   보여 줄 위치를 옮기고, 확대 중심도 같은 위치를 쓴다. 기본 세로 이동은
+   얼굴이 주로 있는 위쪽(y 25%)이다.
+   보조 사진은 object-fit:contain으로 원본 전체를 먼저 틀 안에 넣은 뒤
+   translate+scale로 이동·확대한다. 그래서 잘린 상태가 아니라 원본 전체를
+   기준으로 조정되며, 확대 100%에서도 이동 슬라이더가 바로 반응한다.
    화면·전체 보기·PDF가 모두 같은 빌더와 인라인 스타일을 써서 보이는 대로 출력된다. */
 function photoEdit(i,key,create){
- if(i==null||!key)return {zoom:100,x:50,y:25,size:100};
+ const defY=key&&key.startsWith("aux")?50:25;
+ if(i==null||!key)return {zoom:100,x:50,y:defY,size:100};
  if(create){photoEdits[i]=photoEdits[i]||{};
-  photoEdits[i][key]=photoEdits[i][key]||{zoom:100,x:50,y:25,size:100};
+  photoEdits[i][key]=photoEdits[i][key]||{zoom:100,x:50,y:defY,size:100};
   return photoEdits[i][key]}
- return (photoEdits[i]&&photoEdits[i][key])||{zoom:100,x:50,y:25,size:100}}
+ return (photoEdits[i]&&photoEdits[i][key])||{zoom:100,x:50,y:defY,size:100}}
 function photoImgHtml(i,key,src){
  const e=photoEdit(i,key);
  const zoom=Math.min(260,Math.max(100,+e.zoom||100));
- const x=Math.min(100,Math.max(0,+e.x===0?0:(+e.x||50)));
- const y=Math.min(100,Math.max(0,+e.y===0?0:(+e.y||25)));
- return `<img src="${esc(src)}" alt="" style="transform:scale(${(zoom/100).toFixed(3)});transform-origin:${x}% ${y}%">`}
+ const x=Math.min(100,Math.max(0,e.x===undefined?50:+e.x));
+ const y=Math.min(100,Math.max(0,e.y===undefined?(key&&key.startsWith("aux")?50:25):+e.y));
+ if(key&&key.startsWith("aux")){
+  const dx=((x-50)*0.8).toFixed(2),dy=((y-50)*0.8).toFixed(2);
+  return `<img src="${esc(src)}" alt="" style="object-fit:contain;object-position:center;transform:translate(${dx}%,${dy}%) scale(${(zoom/100).toFixed(3)});transform-origin:center">`}
+ return `<img src="${esc(src)}" alt="" style="object-position:${x}% ${y}%;transform:scale(${(zoom/100).toFixed(3)});transform-origin:${x}% ${y}%">`}
 /* 사진 위 글 블록 HTML: 화면 렌더와 PDF 캡처가 같은 함수를 써서 보이는 대로 출력된다 */
 function overlayHtml(pg,i){const blocks=copyBlocks[i]||[];
  const movedAuto=autoMiniOff[i]?"":(autoMovedMinis[i]||[]).map(m=>{
-  const sticker=MINI_STICKERS[m.sticker];if(!sticker)return "";
-  return `<div class="minimi user" data-drag="autom:${i}:${m.id}" title="드래그해 이동" data-sticker="${esc(sticker.file)}"
+  const sticker=stickerByKey(m.sticker);if(!sticker)return "";
+  return `<div class="minimi user" data-drag="autom:${i}:${m.id}" title="드래그해 이동" data-sticker="${esc(sticker.key)}"
    style="left:${m.x}%;top:${m.y}%;width:${m.size}%" role="img" aria-label="옮겨 고정한 자동 미니미 스티커">`+
-   `<img class="sticker" src="${miniStickerSrc(sticker.file)}" alt="" onerror="this.parentNode.remove()"></div>`}).join("");
+   `<img class="sticker" src="${esc(sticker.src)}" alt="" onerror="this.parentNode.remove()"></div>`}).join("");
  const picked=(userMinis[i]||[]).map(m=>{
-  const sticker=MINI_STICKERS[m.sticker];if(!sticker)return "";
-  return `<div class="minimi user" data-drag="mini:${i}:${m.id}" title="드래그해 이동" data-sticker="${esc(sticker.file)}"
+  const sticker=stickerByKey(m.sticker);if(!sticker)return "";
+  return `<div class="minimi user" data-drag="mini:${i}:${m.id}" title="드래그해 이동" data-sticker="${esc(sticker.key)}"
    style="left:${m.x}%;top:${m.y}%;width:${m.size}%" role="img" aria-label="직접 고른 미니미 스티커">`+
-   `<img class="sticker" src="${miniStickerSrc(sticker.file)}" alt="" onerror="this.parentNode.remove()"></div>`}).join("");
+   `<img class="sticker" src="${esc(sticker.src)}" alt="" onerror="this.parentNode.remove()"></div>`}).join("");
  return movedAuto+picked+blocks.map(b=>{
   if(!b.title&&!b.body)return "";
   const hex=/^#[0-9a-fA-F]{6}$/.test(b.bgColor||"")?b.bgColor:"#111111";
@@ -1117,10 +1193,10 @@ function minimiPlacements(pg,seed){
 /* 광고 미니미 랜덤 배치: 아래에만 세우지 않고 좌우 옆면·하단 빈 공간에 흩뿌린다.
    얼굴 보호: 후보 구역은 모두 상단 중앙(얼굴 영역)을 제외한다 — 옆면 구역은
    x가 가장자리(9~11%·89~91%)라 얼굴과 겹치지 않고, 중앙 구역은 y 72% 아래다.
-   배치는 뽑힌 스티커 번호로 만든 시드로 정하므로 다시 그려도 그대로이고,
+   배치는 뽑힌 스티커 키로 만든 시드로 정하므로 다시 그려도 그대로이고,
    셔플로 스티커가 다시 뽑히면 배치도 함께 바뀐다. */
 function adMiniPlacements(stickerIdx,pageIndex){
- const seed=12345+pageIndex*7919+stickerIdx.reduce((a,v,k)=>a+v*(k+3)*104729,0);
+ const seed=12345+pageIndex*7919+stickerIdx.reduce((a,v,k)=>a+stickerHash(v)*(k+3),0);
  const rnd=rngOf(seed);
  // 후보 구역 중심 좌표(x: 너비 %, y: 사진 영역 높이 %)
  const zones=[
@@ -1162,16 +1238,16 @@ function minimiHtml(pg,mood,seed,side,stickerIndex,extraClass,inlineStyle,autoRe
  const caption=pg.group?pg.group.caption:"";
  const pose=minimiPose(caption,mood,pal);
  const rot=Math.round(rngOf(seed+99)()*4-2);
- // 미니미 스티커 70종 중 셔플 덱에서 뽑아 둔 것을 쓴다(셔플하면 바뀐다).
- // 스티커를 못 불러오면 기존 SVG 미니미로 대체한다.
- const idx=Number.isFinite(stickerIndex)
-  ?((stickerIndex%MINI_STICKERS.length)+MINI_STICKERS.length)%MINI_STICKERS.length
-  :Math.floor(rngOf(seed+1234)()*MINI_STICKERS.length);
- const sticker=MINI_STICKERS[idx];
+ // 켜 둔 스티커(기본+내 스티커) 중 셔플 덱에서 뽑아 둔 것을 쓴다(셔플하면 바뀐다).
+ // 꺼 둔 스티커는 자동 배치에서 숨기고, 못 불러오면 기존 SVG 미니미로 대체한다.
+ const enabled=enabledStickers();
+ const sticker=stickerIndex!=null?stickerByKey(stickerIndex)
+  :(enabled.length?enabled[Math.floor(rngOf(seed+1234)()*enabled.length)]:null);
+ if(!sticker||!sticker.enabled)return "";
  const transform=((side==="center"||side==="ad")?"translateX(-50%) ":"")+"rotate("+rot+"deg)";
- return `<div class="minimi ${side}${extraClass?" "+extraClass:""}"${autoRef?` data-auto-mini="${autoRef}" title="드래그해 이동"`:""} data-minimi-key="${key}" data-mood="${esc(mood)}" data-seed="${seed}" data-pose="${pose}" data-sticker="${esc(sticker.file)}"
+ return `<div class="minimi ${side}${extraClass?" "+extraClass:""}"${autoRef?` data-auto-mini="${autoRef}" title="드래그해 이동"`:""} data-minimi-key="${key}" data-mood="${esc(mood)}" data-seed="${seed}" data-pose="${pose}" data-sticker="${esc(sticker.key)}"
   style="${inlineStyle?esc(inlineStyle)+";":""}transform:${transform}" role="img" aria-label="미니미 스티커 소품">`+
-  `<img class="sticker" src="${miniStickerSrc(sticker.file)}" alt="" `+
+  `<img class="sticker" src="${esc(sticker.src)}" alt="" `+
   `onerror="var p=this.parentNode;this.remove();var f=p&&p.querySelector('.svgfallback');if(f)f.hidden=false">`+
   `<div class="svgfallback" hidden>${minimiSvg(pal,mood,seed,pose)}</div></div>`}
 
@@ -1245,9 +1321,11 @@ function collageHtml(pg,i){
  // (모두 하단 띠에만 배치해 얼굴 영역 침범 금지). 스티커는 셔플 덱에서 뽑아 둔 것.
  const mainPhoto=pgPhoto(pg);
  const placements=mainPhoto&&mainPhoto.src&&!(i!=null&&autoMiniOff[i])?minimiPlacements(pg,seed):[];
- const fallbackBase=Math.floor(rngOf(seed+1234)()*MINI_STICKERS.length);
+ const enabledKeys=enabledStickers().map(st=>st.key);
+ const fallbackBase=enabledKeys.length?Math.floor(rngOf(seed+1234)()*enabledKeys.length):0;
  const stickerIdx=Array.isArray(pg.minis)&&pg.minis.length
-  ?pg.minis:[fallbackBase,(fallbackBase+1+Math.floor(rngOf(seed+4321)()*(MINI_STICKERS.length-1)))%MINI_STICKERS.length];
+  ?pg.minis:(enabledKeys.length
+   ?[enabledKeys[fallbackBase],enabledKeys[(fallbackBase+1)%enabledKeys.length]]:[]);
  const minimi=placements.map((side,idx)=>
   (i!=null&&autoMiniHidden[i]&&autoMiniHidden[i][idx])?""
   :minimiHtml(pg,mood,seed+idx*7919,side,stickerIdx[idx],idx?"small":"",null,
@@ -1312,13 +1390,14 @@ function adPage(pg,i){const p=pgPhoto(pg),ad=adCopy(p),c=pageCopy(pg,i);
  // 좌우·하단 빈 공간에 랜덤 배치한다(상단 중앙 얼굴 영역 제외).
  // 스티커를 셔플 덱에서 다시 뽑으면 배치 시드도 바뀌어 위치까지 바뀐다.
  const mood=moodOf(pg.group?pg.group.caption:p.caption);
- const fallbackBase=Math.floor(rngOf(2468+i*1357)()*MINI_STICKERS.length);
+ const enabledKeys=enabledStickers().map(st=>st.key);
+ const fallbackBase=enabledKeys.length?Math.floor(rngOf(2468+i*1357)()*enabledKeys.length):0;
  const stickerIdx=Array.isArray(pg.minis)&&pg.minis.length>=4?pg.minis
-  :[0,1,2,3].map(k=>(fallbackBase+k*17)%MINI_STICKERS.length);
+  :(enabledKeys.length?[0,1,2,3].map(k=>enabledKeys[(fallbackBase+k*17)%enabledKeys.length]):[]);
  const spots=adMiniPlacements(stickerIdx,i);
  const adMinis=autoMiniOff[i]?"":spots.map((style,k)=>
   (autoMiniHidden[i]&&autoMiniHidden[i][k])?""
-  :minimiHtml(pg,mood,3000+k*7919+stickerIdx[k],"ad",stickerIdx[k],
+  :minimiHtml(pg,mood,3000+k*7919+stickerHash(stickerIdx[k]),"ad",stickerIdx[k],
    "",style,`${i}:${k}:${stickerIdx[k]}`)).join("");
  return `<div class="adtop"><span>Advertisement</span><span>My.M Vol.${nextVol()}</span></div>
  <div class="ph">${photoImgHtml(i,"main",p.src)}${adMinis}</div>
@@ -1426,8 +1505,8 @@ function renderPhotoEditor(){
      <button type="button" class="blockdel" data-photo-reset="${i}:${key}">초기화</button></div>
     <div class="sliders">
      ${slider("확대","zoom",e.zoom||100,100,240,key)}
-     ${slider("가로 초점","x",e.x===undefined?50:e.x,0,100,key)}
-     ${slider("세로 초점","y",e.y===undefined?25:e.y,0,100,key)}
+     ${slider("가로 이동","x",e.x===undefined?50:e.x,0,100,key)}
+     ${slider("세로 이동","y",e.y===undefined?50:e.y,0,100,key)}
      ${slider("틀 크기","size",e.size||100,60,150,key)}
     </div>
    </div>`}).join("");
@@ -1437,10 +1516,10 @@ function renderPhotoEditor(){
     <button type="button" class="blockdel" data-photo-reset="${i}:main">초기화</button></div>
    <div class="sliders">
     ${slider("확대","zoom",main.zoom||100,100,260,"main")}
-    ${slider("가로 초점","x",main.x===undefined?50:main.x,0,100,"main")}
-    ${slider("세로 초점","y",main.y===undefined?25:main.y,0,100,"main")}
+    ${slider("가로 이동","x",main.x===undefined?50:main.x,0,100,"main")}
+    ${slider("세로 이동","y",main.y===undefined?25:main.y,0,100,"main")}
    </div>
-   <p class="facewarn">확대 중심이 얼굴 쪽에 오도록 초점을 맞춰 주세요. 세로 초점을 너무 아래로 내리면 확대할 때 얼굴이 위로 밀려 잘릴 수 있어요.</p>
+   <p class="facewarn">메인 사진은 가로·세로 이동으로 보여 줄 위치를 옮겨요. 세로 이동을 너무 아래로 내리면 얼굴이 위로 밀려 잘릴 수 있어요. 보조 사진은 원본 전체가 틀 안에 들어간 상태에서 이동·확대돼요.</p>
    ${auxHtml}
    ${pg.kind==="pic"&&!auxLayers.length?`<p style="font-size:12.5px;color:var(--muted);margin-top:10px">이 페이지에는 보조 사진이 없어요. 레이아웃을 셔플하면 생길 수 있어요.</p>`:""}
   </div>`;
@@ -1560,10 +1639,10 @@ function renderMiniEditor(){
  const pickedMinis=userMinis[i]||[];
  const movedMinis=autoMovedMinis[i]||[];
  const movedHtml=movedMinis.map((m,k)=>{
-  const sticker=MINI_STICKERS[m.sticker];if(!sticker)return "";
+  const sticker=stickerByKey(m.sticker);if(!sticker)return "";
   return `
    <div class="textblock">
-    <div class="minisel"><img src="${miniStickerSrc(sticker.file)}" alt="">
+    <div class="minisel"><img src="${esc(sticker.src)}" alt="">
      <b>자동 미니미 ${k+1} · ${esc(sticker.label)} (옮겨 고정됨)</b>
      <button type="button" class="blockdel" data-autom-del="${i}:${m.id}">원래대로</button></div>
     <div class="sliders">
@@ -1573,10 +1652,10 @@ function renderMiniEditor(){
     </div>
    </div>`}).join("");
  const pickedHtml=pickedMinis.map((m,k)=>{
-  const sticker=MINI_STICKERS[m.sticker];
+  const sticker=stickerByKey(m.sticker);if(!sticker)return "";
   return `
    <div class="textblock">
-    <div class="minisel"><img src="${miniStickerSrc(sticker.file)}" alt="">
+    <div class="minisel"><img src="${esc(sticker.src)}" alt="">
      <b>미니미 ${k+1} · ${esc(sticker.label)}</b>
      <button type="button" class="blockdel" data-mini-del="${i}:${m.id}">삭제</button></div>
     <div class="sliders">
@@ -1587,10 +1666,10 @@ function renderMiniEditor(){
    </div>`}).join("");
  const cardHtml=`<div class="copycard">
    <div class="copyhead"><b>${String(i+1).padStart(2,"0")} · ${esc(pg.label)}</b><span>미니미 ${pickedMinis.length}개 선택됨</span></div>
-   <p style="font-size:12.5px;color:var(--muted);margin-top:6px">아래 70종에서 누르면 이 페이지에 추가돼요. 여러 개 넣을 수 있고, 위치와 크기는 슬라이더로 조정해요. 이미 나온 자동 미니미도 지면에서 드래그해 옮기면 그 자리에 고정돼요(셔플하면 초기화).</p>
+   <p style="font-size:12.5px;color:var(--muted);margin-top:6px">아래 켜 둔 스티커 ${enabledStickers().length}종에서 누르면 이 페이지에 추가돼요. 내 스티커는 위 스티커 관리에서 올릴 수 있어요. 여러 개 넣을 수 있고, 위치와 크기는 슬라이더로 조정해요. 이미 나온 자동 미니미도 지면에서 드래그해 옮기면 그 자리에 고정돼요(셔플하면 초기화).</p>
    <button type="button" class="blockadd" data-mini-random="${i}">🎲 랜덤 미니미 추가</button>
-   <div class="minipick" id="miniPickGrid">${MINI_STICKERS.map((st,k)=>
-    `<button type="button" data-mini-add="${i}:${k}" title="${esc(st.label)} 추가" aria-label="${esc(st.label)} 미니미 추가"><img src="${miniStickerSrc(st.file)}" alt="" loading="lazy"></button>`).join("")}</div>
+   <div class="minipick" id="miniPickGrid">${enabledStickers().map(st=>
+    `<button type="button" data-mini-add="${i}:${st.key}" title="${esc(st.label)} 추가" aria-label="${esc(st.label)} 미니미 추가"><img src="${esc(st.src)}" alt="" loading="lazy"></button>`).join("")||"<p>켜 둔 스티커가 없어요. 위 스티커 관리에서 켜 주세요.</p>"}</div>
    ${(pg.kind==="pic"||pg.kind==="ad")?`<label class="autominicheck"><input type="checkbox" data-auto-mini-off="${i}"${autoMiniOff[i]?" checked":""}><span>자동 미니미 끄기 (직접 고른 것만 보여요)</span></label>`:""}
    ${movedHtml}
    ${pickedHtml}
@@ -1618,14 +1697,14 @@ function renderMiniEditor(){
   if(m&&autoMiniHidden[i])delete autoMiniHidden[i][m.slot]; // 원래 자리로 복귀
   renderMiniEditor();render()}));
  box.querySelectorAll("[data-mini-add]").forEach(btn=>btn.addEventListener("click",()=>{
-  const [i,sticker]=btn.dataset.miniAdd.split(":").map(Number);
+  const [i,sticker]=btn.dataset.miniAdd.split(":");const pageIndex=+i;
   const grid=box.querySelector("#miniPickGrid"),scroll=grid?grid.scrollTop:0;
-  userMinis[i]=userMinis[i]||[];
+  userMinis[pageIndex]=userMinis[pageIndex]||[];
   // 기본 위치는 얼굴을 피한 아래쪽에 번갈아 두고, 이후 슬라이더·드래그로 조정한다
   const spots=[[18,86],[82,86],[50,88],[30,78],[70,78]];
-  const [x,y]=spots[userMinis[i].length%spots.length];
-  userMinis[i].push({id:++userMiniSeq,sticker,x,y,size:16});
-  miniOpenPage=i;curPage=i;showAll=false;$("#allBtn").textContent="전체 보기";
+  const [x,y]=spots[userMinis[pageIndex].length%spots.length];
+  userMinis[pageIndex].push({id:++userMiniSeq,sticker,x,y,size:16});
+  miniOpenPage=pageIndex;curPage=pageIndex;showAll=false;$("#allBtn").textContent="전체 보기";
   renderMiniEditor();render();
   const nextGrid=$("#miniPickGrid");if(nextGrid)nextGrid.scrollTop=scroll}));
  box.querySelectorAll("[data-mini-random]").forEach(btn=>btn.addEventListener("click",()=>{
@@ -1637,6 +1716,7 @@ function renderMiniEditor(){
    ...(autoMovedMinis[i]||[]).map(m=>m.sticker),
    ...(pages[i]&&pages[i].minis?pages[i].minis:[])];
   const sticker=drawMiniStickers(1,avoid)[0];
+  if(!sticker){toast("켜 둔 스티커가 없어요. 스티커 관리에서 켜 주세요");return}
   const spots=[[18,86],[82,86],[50,88],[30,78],[70,78]];
   const [x,y]=spots[userMinis[i].length%spots.length];
   userMinis[i].push({id:++userMiniSeq,sticker,x,y,size:16});
@@ -1658,9 +1738,114 @@ function renderMiniEditor(){
   renderMiniEditor();render();
   const tile=box.querySelector(`[data-mini-tile="${miniOpenPage}"]`);
   if(tile)tile.focus({preventScroll:true})}))}
+
+/* 스티커 관리 목록: 내 스티커 업로드, 목록 켜기/끄기, 삭제, 이름 바꾸기.
+   켜기/끄기는 미니미 선택·랜덤·자동 배치에 반영되고, 이미 직접 넣은 미니미는 유지된다.
+   내 스티커를 삭제하면 지면에 넣은 같은 스티커도 함께 제거된다. */
+function renderStickerManager(){
+ const box=$("#stickerManager");if(!box)return;
+ const q=($("#stickerSearch")?$("#stickerSearch").value:"").trim().toLowerCase();
+ const list=allStickers().filter(st=>!q||st.label.toLowerCase().includes(q));
+ box.innerHTML=list.map(st=>`
+  <div class="stickerrow${st.enabled?"":" off"}">
+   <img src="${esc(st.src)}" alt="" loading="lazy">
+   <input type="text" value="${esc(st.label)}" data-sticker-name="${st.key}"
+    aria-label="${esc(st.label)} 이름 바꾸기" maxlength="40">
+   <span class="kind">${st.builtin?"기본":"내 스티커"}</span>
+   <label><input type="checkbox" data-sticker-enabled="${st.key}"${st.enabled?" checked":""}>켜기</label>
+   <button type="button" data-sticker-del="${st.key}"${st.builtin?' disabled title="기본 스티커는 삭제 대신 꺼 두세요"':""}>삭제</button>
+  </div>`).join("")||"<p>검색 결과가 없어요.</p>";
+ const scroll=box.scrollTop;
+ box.querySelectorAll("[data-sticker-name]").forEach(el=>el.addEventListener("change",()=>{
+  const key=el.dataset.stickerName,name=el.value.trim();
+  if(!name){renderStickerManager();return}
+  if(key.startsWith("c")){
+   const st=customStickers.find(x=>"c"+x.id===key);
+   if(st){st.label=name;if(!saveCustomStickers())return}
+  }else{
+   stickerSettings.labels[key]=name;
+   if(!saveStickerSettings())return}
+  renderStickerManager();renderMiniEditor();
+  toast("스티커 이름을 바꿨어요")}));
+ box.querySelectorAll("[data-sticker-enabled]").forEach(el=>el.addEventListener("change",()=>{
+  const key=el.dataset.stickerEnabled;
+  if(key.startsWith("c")){
+   const st=customStickers.find(x=>"c"+x.id===key);
+   if(st){st.enabled=el.checked;if(!saveCustomStickers())return}
+  }else{
+   const disabled=new Set(stickerSettings.disabled);
+   if(el.checked)disabled.delete(key);else disabled.add(key);
+   stickerSettings.disabled=[...disabled];
+   if(!saveStickerSettings())return}
+  miniDeck=[];miniDeckCursor=0;
+  renderStickerManager();renderMiniEditor();render();
+  toast(el.checked?"스티커를 켰어요":"스티커를 껐어요. 선택·랜덤·자동 배치에서 제외돼요")}));
+ box.querySelectorAll("[data-sticker-del]").forEach(btn=>btn.addEventListener("click",()=>{
+  const key=btn.dataset.stickerDel;
+  if(!key.startsWith("c"))return;
+  const st=customStickers.find(x=>"c"+x.id===key);
+  if(!st||!confirm("'"+st.label+"' 스티커를 삭제할까요? 지면에 넣은 같은 스티커도 함께 사라져요."))return;
+  customStickers=customStickers.filter(x=>"c"+x.id!==key);
+  if(!saveCustomStickers())return;
+  Object.keys(userMinis).forEach(i=>{
+   userMinis[i]=(userMinis[i]||[]).filter(m=>normalizeStickerKey(m.sticker)!==key)});
+  Object.keys(autoMovedMinis).forEach(i=>{
+   autoMovedMinis[i]=(autoMovedMinis[i]||[]).filter(m=>normalizeStickerKey(m.sticker)!==key)});
+  pages.forEach(pg=>{
+   if(Array.isArray(pg.minis))pg.minis=pg.minis.filter(k=>normalizeStickerKey(k)!==key)});
+  miniDeck=[];miniDeckCursor=0;
+  renderStickerManager();renderMiniEditor();render();
+  toast("스티커를 삭제했어요")}));
+ box.scrollTop=scroll}
+function stickerFileToDataUrl(file){
+ return new Promise((resolve,reject)=>{
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{
+   try{
+    const max=512,scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(img.naturalWidth*scale));
+    c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    URL.revokeObjectURL(url);
+    resolve(c.toDataURL("image/png"))}catch(e){URL.revokeObjectURL(url);reject(e)}};
+  img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("image load failed"))};
+  img.src=url})}
+function bindStickerManager(){
+ const toggle=$("#stickerListToggle"),wrap=$("#stickerListWrap");
+ const setListOpen=open=>{
+  if(wrap)wrap.hidden=!open;
+  if(toggle){toggle.textContent=open?"목록 끄기":"목록 켜기";
+   toggle.setAttribute("aria-expanded",String(open))}
+  try{localStorage.setItem("mym_sticker_list_open",open?"1":"0")}catch(e){}};
+ setListOpen(localStorage.getItem("mym_sticker_list_open")!=="0");
+ if(toggle)toggle.addEventListener("click",()=>setListOpen(wrap?wrap.hidden:true));
+ const search=$("#stickerSearch");
+ if(search)search.addEventListener("input",renderStickerManager);
+ const upload=$("#stickerUpload");
+ if(upload)upload.addEventListener("change",async()=>{
+  const files=[...(upload.files||[])].filter(f=>f.type.startsWith("image/"));
+  upload.value="";
+  if(!files.length)return;
+  let added=0;
+  for(const file of files){
+   try{
+    const src=await stickerFileToDataUrl(file);
+    const label=file.name.replace(/\.[^.]+$/,"").trim()||"내 스티커";
+    customStickers.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),
+     label,src,enabled:true});
+    if(!saveCustomStickers()){customStickers.shift();break}
+    added++}catch(e){/* 읽을 수 없는 파일은 건너뛴다 */}}
+  if(added){
+   miniDeck=[];miniDeckCursor=0;
+   setListOpen(true);
+   renderStickerManager();renderMiniEditor();render();
+   toast("내 스티커 "+added+"개를 추가했어요")}
+  else toast("스티커 이미지를 읽지 못했어요")});
+ renderStickerManager()}
 $("#photoResetBtn").addEventListener("click",()=>{
  photoEdits={};renderPhotoEditor();render();
- toast("사진 확대와 초점을 모두 초기화했어요")});
+ toast("사진 확대와 이동을 모두 초기화했어요")});
 $("#copyResetBtn").addEventListener("click",()=>{
  copyEdits={};copyBlocks={};renderCopyEditor();render();
  toast("입력한 문구와 글을 모두 지웠어요")});
@@ -1688,7 +1873,7 @@ $("#mag").addEventListener("pointerdown",e=>{
  let kind,i,id,obj,parentRect=null,materialized=true,sticker=null;
  if(el.dataset.autoMini){ // 이미 생성된 자동 미니미: 실제 이동이 시작될 때 고정본으로 전환
   const parts=el.dataset.autoMini.split(":");
-  kind="autom";i=+parts[0];id=+parts[1];sticker=+parts[2];
+  kind="autom";i=+parts[0];id=+parts[1];sticker=parts[2];
   const er=el.getBoundingClientRect();
   obj={id,slot:id,sticker,
    x:Math.min(95,Math.max(5,Math.round((er.left+er.width/2-rect.left)/rect.width*100))),
@@ -2261,7 +2446,7 @@ async function checkIgSession(){
    // 단, 사용자가 이미 사진/샘플을 시작했으면 덮지 않는다.
    if(!photos.length)loadIgPosts()}
  }catch(e){/* 서버 미설정: 업로드/샘플 흐름 그대로 */}}
-renderLibrary();render();renderPhotoEditor();renderCopyEditor();renderMiniEditor();loadGallery();
+renderLibrary();render();renderPhotoEditor();renderCopyEditor();renderMiniEditor();bindStickerManager();loadGallery();
 /* 인스타그램 연결은 화면에서 숨겨 자동 확인·불러오기를 하지 않는다(백엔드 코드는 유지) */
 </script>
 </body>
