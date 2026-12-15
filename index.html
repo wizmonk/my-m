@@ -270,6 +270,11 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 .autominicheck input{width:17px;height:17px;accent-color:var(--accent)}
 /* 스티커 관리: 내 스티커 업로드·목록 켜기/끄기·삭제·이름 바꾸기 (브라우저 저장) */
 .stickermgr{border:1px solid #e2d6bd;border-radius:14px;background:#fffdf7;padding:12px 14px;margin-top:14px}
+.stickermgrhead{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;
+ border:0;background:none;padding:2px 0;font:inherit;font-size:15px;font-weight:800;color:inherit;cursor:pointer;text-align:left}
+.stickermgrhead .chev{flex:none;font-size:13px;color:var(--muted);transition:transform .2s}
+.stickermgrhead[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.stickermgrhead:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
 .stickermgr p{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.55}
 .stickermgr input[type=file]{margin-top:10px}
 .stickermgr input[type=search]{width:100%;padding:10px 12px;border:1.5px solid #cbbfa8;border-radius:10px;font-size:14px;background:#fff;font-family:inherit;margin-top:10px}
@@ -409,18 +414,18 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
   <section class="tabpane" id="pane-mini">
    <h2>미니미</h2>
    <p>페이지를 고르면 그 페이지에 미니미를 넣을 수 있어요. 지면에서 직접 드래그해도 옮길 수 있어요.</p>
+   <div id="miniEditor"><p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p></div>
+   <button class="btn sub" id="miniResetBtn">직접 넣은 미니미 모두 지우기</button>
    <div class="stickermgr">
-    <div class="blockhead"><b>스티커 관리</b>
-     <button type="button" class="blockdel" id="stickerListToggle">목록 끄기</button></div>
-    <p>내 스티커 이미지를 올려 목록에 추가할 수 있어요. 이 브라우저에 저장되고, 켜 둔 스티커만 미니미 선택·랜덤·자동 배치에 나와요. 이름 바꾸기와 삭제도 여기서 해요. 기본 스티커는 삭제 대신 꺼 두면 돼요.</p>
-    <input type="file" id="stickerUpload" accept="image/*" multiple aria-label="내 스티커 업로드">
-    <div id="stickerListWrap">
+    <button type="button" class="stickermgrhead" id="stickerMgrToggle" aria-expanded="false" aria-controls="stickerMgrBody">
+     <span>스티커 관리</span><span class="chev" aria-hidden="true">▾</span></button>
+    <div id="stickerMgrBody" hidden>
+     <p>내 스티커 이미지를 올려 목록에 추가할 수 있어요. 이 브라우저에 저장되고, 켜 둔 스티커만 미니미 선택·랜덤·자동 배치에 나와요. 이름 바꾸기와 삭제도 여기서 해요. 기본 스티커는 삭제 대신 꺼 두면 돼요.</p>
+     <input type="file" id="stickerUpload" accept="image/*" multiple aria-label="내 스티커 업로드">
      <input type="search" id="stickerSearch" placeholder="스티커 이름 검색" aria-label="스티커 이름 검색">
      <div class="stickerlist" id="stickerManager"></div>
     </div>
    </div>
-   <div id="miniEditor"><p>먼저 ‘내 사진 올리기’에서 사진을 올려 주세요.</p></div>
-   <button class="btn sub" id="miniResetBtn">직접 넣은 미니미 모두 지우기</button>
   </section>
 
   <section class="tabpane" id="pane-style">
@@ -1713,10 +1718,10 @@ function renderMiniEditor(){
    </div>`}).join("");
  const cardHtml=`<div class="copycard">
    <div class="copyhead"><b>${String(i+1).padStart(2,"0")} · ${esc(pg.label)}</b><span>미니미 ${pickedMinis.length}개 선택됨</span></div>
-   <p style="font-size:12.5px;color:var(--muted);margin-top:6px">아래 켜 둔 스티커 ${enabledStickers().length}종에서 누르면 이 페이지에 추가돼요. 내 스티커는 위 스티커 관리에서 올릴 수 있어요. 여러 개 넣을 수 있고, 위치와 크기는 슬라이더로 조정해요. 이미 나온 자동 미니미도 지면에서 드래그해 옮기면 그 자리에 고정돼요(셔플하면 초기화).</p>
+   <p style="font-size:12.5px;color:var(--muted);margin-top:6px">아래 켜 둔 스티커 ${enabledStickers().length}종에서 누르면 이 페이지에 추가돼요. 내 스티커는 아래 스티커 관리에서 올릴 수 있어요. 여러 개 넣을 수 있고, 위치와 크기는 슬라이더로 조정해요. 이미 나온 자동 미니미도 지면에서 드래그해 옮기면 그 자리에 고정돼요(셔플하면 초기화).</p>
    <button type="button" class="blockadd" data-mini-random="${i}">🎲 랜덤 미니미 추가</button>
    <div class="minipick" id="miniPickGrid">${enabledStickers().map(st=>
-    `<button type="button" data-mini-add="${i}:${st.key}" title="${esc(st.label)} 추가" aria-label="${esc(st.label)} 미니미 추가"><img src="${esc(st.src)}" alt="" loading="lazy"></button>`).join("")||"<p>켜 둔 스티커가 없어요. 위 스티커 관리에서 켜 주세요.</p>"}</div>
+    `<button type="button" data-mini-add="${i}:${st.key}" title="${esc(st.label)} 추가" aria-label="${esc(st.label)} 미니미 추가"><img src="${esc(st.src)}" alt="" loading="lazy"></button>`).join("")||"<p>켜 둔 스티커가 없어요. 아래 스티커 관리에서 켜 주세요.</p>"}</div>
    ${(pg.kind==="pic"||pg.kind==="ad")?`<label class="autominicheck"><input type="checkbox" data-auto-mini-off="${i}"${autoMiniOff[i]?" checked":""}><span>자동 미니미 끄기 (직접 고른 것만 보여요)</span></label>`:""}
    ${movedHtml}
    ${pickedHtml}
@@ -1863,13 +1868,12 @@ function stickerFileToDataUrl(file){
   img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("image load failed"))};
   img.src=url})}
 function bindStickerManager(){
- const toggle=$("#stickerListToggle"),wrap=$("#stickerListWrap");
+ const toggle=$("#stickerMgrToggle"),wrap=$("#stickerMgrBody");
  const setListOpen=open=>{
   if(wrap)wrap.hidden=!open;
-  if(toggle){toggle.textContent=open?"목록 끄기":"목록 켜기";
-   toggle.setAttribute("aria-expanded",String(open))}
-  try{localStorage.setItem("mym_sticker_list_open",open?"1":"0")}catch(e){}};
- setListOpen(localStorage.getItem("mym_sticker_list_open")!=="0");
+  if(toggle)toggle.setAttribute("aria-expanded",String(open));
+  try{localStorage.setItem("mym_sticker_mgr_open",open?"1":"0")}catch(e){}};
+ setListOpen(localStorage.getItem("mym_sticker_mgr_open")==="1");
  if(toggle)toggle.addEventListener("click",()=>setListOpen(wrap?wrap.hidden:true));
  const search=$("#stickerSearch");
  if(search)search.addEventListener("input",renderStickerManager);
