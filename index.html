@@ -62,6 +62,14 @@ input[type=file]{width:100%;font-size:13.5px}
 .btn.loading{opacity:.65;pointer-events:none}
 .postselect{margin-top:16px;border-top:1px solid #ddd2bd;padding-top:14px}
 .postselect h3{margin:0 0 4px;font-family:var(--serif);font-size:18px}
+.postsearch{display:grid;gap:8px;margin-top:10px;background:#fff;border:1.5px solid #ddd2bd;border-radius:12px;padding:10px}
+.postsearch .period{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}
+.postsearch label{font-size:12px;font-weight:800;color:var(--muted)}
+.postsearch input[type=date],.postsearch input[type=text]{width:100%;padding:9px 10px;border:1.5px solid #cbbfa8;border-radius:9px;font-size:13.5px;background:#fff;margin-top:4px;font-family:inherit}
+.postsearch .searchbtns{display:grid;grid-template-columns:1fr auto;gap:8px}
+.postsearch .searchbtns button{border:0;border-radius:999px;padding:10px 16px;font-weight:800;font-size:13.5px;background:var(--accent);color:#fff}
+.postsearch .searchbtns button.reset{background:#fff;color:var(--ink);border:1.5px solid #cbbfa8}
+.postempty{background:#fff;border:1.5px dashed #cbbfa8;border-radius:12px;padding:16px;text-align:center;color:var(--muted);font-size:13.5px}
 .posttools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .posttools button{border:1.5px solid #cbbfa8;background:#fff;border-radius:999px;padding:8px;font-weight:800;font-size:13px}
 .postlist{display:grid;gap:8px;margin-top:10px;max-height:430px;overflow:auto;padding-right:2px}
@@ -138,20 +146,26 @@ html[data-style="b"] .band .mast{letter-spacing:-.02em}
 /* 풀샷 보장: 메인 사진 1장은 언제나 지면 전체에 잘리지 않고(contain) 표시된다 */
 .collage .layer.main{box-shadow:none;border:0!important;border-radius:0!important;background:transparent}
 .collage .layer.main img{object-fit:contain;object-position:center top}
-.collage .sticker{position:absolute;z-index:9;background:var(--accent);color:#fff;font-weight:800;
- font-size:12px;letter-spacing:.14em;padding:6px 12px;border-radius:999px;transform:rotate(-4deg)}
+/* 빈공간 채움: 분위기 맞춤 생성 이미지 타일 + 이모지/미니미 장식(하단에만, 얼굴 보호) */
+.collage{background-size:cover;background-position:center}
+.collage .layer.filler img{object-fit:cover;cursor:default}
+.collage .deco{position:absolute;z-index:8;width:46px;height:46px;border-radius:50%;
+ background:rgba(255,255,255,.92);box-shadow:0 6px 16px rgba(0,0,0,.28);
+ display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;pointer-events:none}
+.collage .deco.small{width:34px;height:34px;font-size:18px}
+html[data-style="b"] .collage .deco{border:3px solid #fff}
+html[data-style="c"] .collage .deco{background:rgba(250,246,238,.94);box-shadow:0 4px 12px rgba(90,70,40,.25)}
 /* A 보그형: 비대칭 에디토리얼 — 메인은 좌측 크게, 보조는 우하단 계단식, 각진 모서리 */
 html[data-style="a"] .collage{background:#e9e0cf}
 html[data-style="a"] .collage .layer{border:6px solid #fff;border-radius:2px}
 html[data-style="a"] .collage .layer.main{border:0}
-/* B 엘르형: 경쾌하게 흩뿌린 배치 — 둥근 모서리, 큰 회전, 스티커 */
+/* B 엘르형: 경쾌하게 흩뿌린 배치 — 둥근 모서리, 큰 회전 */
 html[data-style="b"] .collage{background:linear-gradient(150deg,#ffe9e2,#fff7f3 60%,#ffe3ee)}
 html[data-style="b"] .collage .layer{border:5px solid #fff;border-radius:18px}
 html[data-style="b"] .collage .layer.main{border-radius:0}
 /* C 바자형: 대칭·여백 — 메인은 중앙, 보조는 하단 대칭 정렬, 회전 최소 */
 html[data-style="c"] .collage{background:#faf6ee}
 html[data-style="c"] .collage .layer{border:1px solid #d8c9a8;border-radius:0;box-shadow:0 4px 14px rgba(90,70,40,.18)}
-html[data-style="c"] .sticker{display:none}
 /* 스타일별 지면 배치 차이 */
 html[data-style="b"] .phead h3{letter-spacing:-.02em}
 html[data-style="b"] .toc div{border-bottom-style:dashed}
@@ -224,9 +238,18 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
    <div class="postselect" id="postSelect" hidden>
     <h3>게시물 선택</h3>
     <p id="postSelectSummary">게시물을 불러왔어요.</p>
+    <div class="postsearch">
+     <div class="period">
+      <label>시작일<input type="date" id="postFrom"></label><span>~</span>
+      <label>종료일<input type="date" id="postTo"></label>
+     </div>
+     <label>검색어<input type="text" id="postKeyword" placeholder="캡션·해시태그 검색" autocomplete="off"></label>
+     <div class="searchbtns"><button id="postSearchBtn" type="button">검색</button>
+      <button id="postSearchReset" type="button" class="reset">초기화</button></div>
+    </div>
     <div class="posttools"><button id="postSelectAll" type="button">전체 선택</button><button id="postSelectNone" type="button">선택 해제</button></div>
     <div class="postlist" id="postList"></div>
-    <p class="notice">체크를 바꾸면 선택한 게시물의 사진 전부(캐러셀 포함)와 캡션이 바로 지면에 반영돼요.</p>
+    <p class="notice">선택한 게시물의 사진만 등록돼요. 체크를 바꾸면 선택한 게시물의 사진 전부(캐러셀 포함)와 캡션이 바로 지면에 반영되고, 선택을 푼 게시물은 ‘내 사진 올리기’에서도 지워져요. 기간·검색어로 검색하면 해당 게시물만 목록에 나와요.</p>
    </div>
    <button class="btn sub" id="igLoadBtn" hidden>게시물 다시 불러오기</button>
    <button class="btn sub" id="igLogoutBtn" hidden>연결 해제</button>
@@ -306,6 +329,7 @@ const SAMPLE=[
  ["https://picsum.photos/seed/mym-night/900/1200","밤의 도서관\n밤은 다른 얼굴을 보여준다 #밤촬영회"]];
 let photos=[];            // {src, caption, key, post_id, post_key}
 let igPosts=[], selectedPostIds=new Set(), preserveOrder=false;
+let postFilter={from:"",to:"",keyword:""}; // 게시물 선택 기간·검색어 조건(검색 버튼으로 적용)
 let deck=[];              // 이번 호에 쓰는 사진 순서
 let usedCount=0, styleMode="auto", curPage=0, combo=1, showAll=false;
 let pinned=new Set(), pages=[]; // {kind,label,template,photo}
@@ -347,9 +371,11 @@ function deckGroups(){const map=new Map();
  return [...map.values()]}
 function pgPhoto(pg){return pg.group?pg.group.photos[0]:photoAt(pg.photo)}
 function pgCaption(pg){return captionParts(pg.group?pg.group.caption:pgPhoto(pg).caption)}
-function layerPhoto(pg,L){return pg.group&&pg.group.photos.length>1
- ?pg.group.photos[((L.off%pg.group.photos.length)+pg.group.photos.length)%pg.group.photos.length]
- :photoAt(pg.photo+L.off)}
+function layerPhoto(pg,L){
+ // 인스타 게시물 페이지는 그 게시물의 사진만 쓴다(다른 게시물 사진이 섞이지 않게)
+ if(pg.group&&!String(pg.group.id).startsWith("single:"))
+  return pg.group.photos[((L.off%pg.group.photos.length)+pg.group.photos.length)%pg.group.photos.length];
+ return photoAt(pg.photo+L.off)}
 /* 최대 10페이지: 표지·목차·광고·화보×5·광고·뒷표지. 사진 부족 시 화보부터 축소 */
 function buildPages(keepTemplates){
  const groups=deckGroups();
@@ -377,12 +403,87 @@ function applyStyle(){if(styleMode!=="auto"){document.documentElement.dataset.st
  analyzeStyle(s=>{document.documentElement.dataset.style=s;
   $("#styleHint").textContent="자동 추천: "+({a:"A 보그형 — 어둡고 극적인 사진",b:"B 엘르형 — 밝고 선명한 사진",c:"C 바자형 — 밝고 차분한 사진"}[s])})}
 
+/* 빈공간 생성 이미지: 캡션 분위기(밤·노을·가을·꽃·바다·겨울·도시·카페·레드)와
+   스타일 팔레트에 맞춰 캔버스로 그 자리에서 생성한다(외부 이미지 아님). */
+const MOOD_ART={
+ night:{pal:["#141b3d","#3b2a63","#8f7fd6"],emoji:["🌙","✨","⭐"],pattern:"stars"},
+ sunset:{pal:["#ff9e5e","#ff5e7a","#7d2a4d"],emoji:["🌇","🧡","✨"],pattern:"sun"},
+ autumn:{pal:["#e9d3ae","#c47b3a","#6f3f1d"],emoji:["🍂","🍁","🤎"],pattern:"leaves"},
+ spring:{pal:["#ffe3ee","#ffb7cf","#8fbf7f"],emoji:["🌸","🌷","🤍"],pattern:"petals"},
+ sea:{pal:["#bfeef2","#3aa7b8","#14586e"],emoji:["🌊","🐚","🩵"],pattern:"waves"},
+ winter:{pal:["#eef4fb","#b9d2ea","#6f93b8"],emoji:["❄️","⛄","🤍"],pattern:"snow"},
+ city:{pal:["#2a2a33","#5a5a6e","#c8102e"],emoji:["🏙️","✨","🖤"],pattern:"skyline"},
+ cafe:{pal:["#f3e6d2","#c9a35c","#6f4a28"],emoji:["☕","🤍","✨"],pattern:"bokeh"},
+ red:{pal:["#f4efe6","#c8102e","#111111"],emoji:["❤️","🖤","✨"],pattern:"diag"},
+ a:{pal:["#f4efe6","#c8102e","#111111"],emoji:["✨","🤍","🖤"],pattern:"diag"},
+ b:{pal:["#ffe9e2","#ff9eb5","#ff4d6d"],emoji:["💖","🌼","✨"],pattern:"bokeh"},
+ c:{pal:["#faf6ee","#e3d0a8","#9a6b3f"],emoji:["🤎","✨","🌾"],pattern:"arcs"}};
+function moodOf(caption){
+ const t=String(caption||"").toLowerCase();
+ if(/밤|night|noir|도서관|달빛|별/.test(t))return"night";
+ if(/노을|골든|golden|sunset|황금|석양/.test(t))return"sunset";
+ if(/가을|낙엽|autumn|단풍/.test(t))return"autumn";
+ if(/꽃|봄|벚꽃|spring|flower|플라워/.test(t))return"spring";
+ if(/바다|해변|여름|sea|beach|파도/.test(t))return"sea";
+ if(/겨울|눈|winter|snow|크리스마스/.test(t))return"winter";
+ if(/도시|서울|거리|city|street|ddp|골목/.test(t))return"city";
+ if(/카페|커피|cafe|coffee/.test(t))return"cafe";
+ if(/레드|빨강|red|rouge/.test(t))return"red";
+ return document.documentElement.dataset.style||"a"}
+function rngOf(seed){let a=seed>>>0||1;return()=>{a|=0;a=a+0x6D2B79F5|0;
+ let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+ return((t^t>>>14)>>>0)/4294967296}}
+const fillerCache=new Map();
+function generatedFillerSrc(mood,seed){
+ const key=mood+":"+seed;
+ if(fillerCache.has(key))return fillerCache.get(key);
+ const art=MOOD_ART[mood]||MOOD_ART.a,rnd=rngOf(seed);
+ const c=document.createElement("canvas");c.width=600;c.height=760;
+ const x=c.getContext("2d");
+ const g=x.createLinearGradient(0,0,600,760);
+ g.addColorStop(0,art.pal[0]);g.addColorStop(.55,art.pal[1]);g.addColorStop(1,art.pal[2]);
+ x.fillStyle=g;x.fillRect(0,0,600,760);
+ x.globalAlpha=.5;x.fillStyle="#ffffff";
+ x.beginPath();x.arc(120+rnd()*360,120+rnd()*200,70+rnd()*90,0,7);x.fill();
+ x.globalAlpha=1;
+ const dot=(n,rMin,rMax,col,aMin,aMax)=>{for(let i=0;i<n;i++){
+  x.globalAlpha=aMin+rnd()*(aMax-aMin);x.fillStyle=col;
+  x.beginPath();x.arc(rnd()*600,rnd()*760,rMin+rnd()*(rMax-rMin),0,7);x.fill()}};
+ if(art.pattern==="stars"||art.pattern==="snow")dot(140,1,4,"#ffffff",.35,1);
+ else if(art.pattern==="bokeh"||art.pattern==="petals")dot(46,10,54,"#ffffff",.12,.4);
+ else if(art.pattern==="leaves"){for(let i=0;i<42;i++){x.save();
+   x.translate(rnd()*600,rnd()*760);x.rotate(rnd()*7);
+   x.globalAlpha=.35+rnd()*.5;x.fillStyle=rnd()<.5?"#ffffff":art.pal[2];
+   x.beginPath();x.ellipse(0,0,10+rnd()*22,5+rnd()*10,0,7);x.fill();x.restore()}}
+ else if(art.pattern==="waves"){x.lineWidth=7;
+  for(let r=0;r<9;r++){x.globalAlpha=.22+rnd()*.3;x.strokeStyle="#ffffff";x.beginPath();
+   for(let px=0;px<=600;px+=20)x.lineTo(px,90+r*78+Math.sin(px/70+r)*22);x.stroke()}}
+ else if(art.pattern==="skyline"){for(let px=0;px<600;){const w=44+rnd()*70,h=180+rnd()*380;
+   x.globalAlpha=.34+rnd()*.4;x.fillStyle=art.pal[2];x.fillRect(px,760-h,w,h);
+   x.globalAlpha=.85;x.fillStyle="#ffe9a8";
+   for(let wy=760-h+24;wy<730;wy+=34)for(let wx=px+10;wx<px+w-12;wx+=22)
+    if(rnd()<.45)x.fillRect(wx,wy,9,13);
+   px+=w+6}}
+ else if(art.pattern==="diag"){x.save();x.translate(300,380);x.rotate(-.6);
+  for(let i=-8;i<9;i++){x.globalAlpha=i%2?.16:.3;x.fillStyle=i%2?"#ffffff":art.pal[2];
+   x.fillRect(i*72,-620,34,1240)}x.restore()}
+ else{for(let i=0;i<7;i++){x.globalAlpha=.2+rnd()*.3;x.strokeStyle="#ffffff";
+   x.lineWidth=5+rnd()*9;x.beginPath();
+   x.arc(300,760,90+i*72+rnd()*30,Math.PI,2*Math.PI);x.stroke()}}
+ x.globalAlpha=.16;x.fillStyle="#000000";x.fillRect(0,620,600,140);
+ x.globalAlpha=1;
+ const src=c.toDataURL("image/jpeg",.82);
+ if(fillerCache.size>40)fillerCache.clear();
+ fillerCache.set(key,src);return src}
+
 /* 레이어 배치 생성: 1~4장, 크기 랜덤, 살짝 겹침. 보조 사진은 하단 모서리에만(얼굴 보호). */
 function makeLayers(group){
  const groupCount=group?group.photos.length:1;
  let n=1+Math.floor(Math.random()*4); // 1~4장
- // 캐러셀 게시물은 자식 사진을 최대 4장까지 레이어로 함께 보여준다
- if(groupCount>1)n=Math.min(4,groupCount);
+ // 캐러셀 게시물은 자식 사진을 최대 4장까지 레이어로 함께 보여준다.
+ // 인스타 게시물은 그 게시물 사진 수까지만 레이어를 만든다(선택 안 한 사진 유입 방지)
+ if(group&&!String(group.id).startsWith("single:"))n=Math.min(4,groupCount);
+ else if(groupCount>1)n=Math.min(4,groupCount);
  const style=document.documentElement.dataset.style||"a";
  // 풀샷 1장은 언제나: 메인은 스타일·장수와 무관하게 전체 영역에 잘리지 않게(contain) 고정
  const layers=[{main:true,off:0,x:0,y:0,w:100,h:100,r:0}];
@@ -400,6 +501,17 @@ function makeLayers(group){
   const rot=style==="c"?(Math.random()*2-1):style==="b"?(Math.random()*10-5):(Math.random()*5-2.5);
   layers.push({main:false,off:childOffs?childOffs[i-1]:i,x:Math.min(sp.x,96-w),y,w,h,r:rot});
  }
+ // 빈공간 채움: 사진 레이어가 3장 미만이면 분위기 맞춤 생성 이미지 타일을 하단 빈자리에 넣는다
+ const mood=moodOf(group?group.caption:"");
+ const seedBase=Math.floor(Math.random()*1e9);
+ while(layers.length<3){
+  const sp=spots[layers.length-1]||spots[spots.length-1];
+  const w=26+Math.random()*12,y=Math.max(54,sp.y);
+  layers.push({filler:true,main:false,off:0,mood,seed:seedBase+layers.length,
+   x:Math.min(sp.x,96-w),y,w,h:Math.min(w*1.25,98-y),
+   r:style==="c"?(Math.random()*2-1):(Math.random()*6-3)});
+ }
+ layers.mood=mood;layers.seed=seedBase;
  return layers;
 }
 function collageHtml(pg){
@@ -410,12 +522,23 @@ function collageHtml(pg){
   if(L.main&&!mainSeen){mainSeen=true;return {...L,x:0,y:0,w:100,h:100,r:0}}
   return L.main?{...L,main:false}:L});
  if(!mainSeen)pg.layers.unshift({main:true,off:0,x:0,y:0,w:100,h:100,r:0});
+ const mood=pg.layers.mood||moodOf(pg.group?pg.group.caption:"");
+ const seed=pg.layers.seed||12345;
  const items=pg.layers.map((L,i)=>{
+  if(L.filler)return `<div class="layer filler" style="left:${L.x}%;top:${L.y}%;width:${L.w}%;height:${L.h}%;transform:rotate(${L.r}deg);z-index:${i+1}"><img class="fillerimg" src="${generatedFillerSrc(L.mood||mood,L.seed||seed+i)}" alt=""></div>`;
   const p=layerPhoto(pg,L);
   return `<div class="layer${L.main?" main":""}" style="left:${L.x}%;top:${L.y}%;width:${L.w}%;height:${L.h}%;transform:rotate(${L.r}deg);z-index:${i+1}"><img src="${esc(p.src)}" alt=""></div>`;
  }).join("");
- const sticker=pg.layers.length>1?`<span class="sticker" style="left:5%;bottom:5%">PHOTO ×${pg.layers.length}</span>`:"";
- return `<div class="collage">${items}${sticker}</div>`;
+ // 이모지/미니미 장식: 하단 빈 모서리에만(얼굴 영역 침범 금지)
+ const art=MOOD_ART[mood]||MOOD_ART.a,rnd=rngOf(seed+77);
+ const decoCount=1+Math.floor(rnd()*2);
+ const decoSpots=[{x:4,y:84},{x:88,y:82},{x:44,y:88}];
+ const decos=Array.from({length:decoCount},(_,i)=>{
+  const sp=decoSpots[Math.floor(rnd()*decoSpots.length)];
+  const e=art.emoji[Math.floor(rnd()*art.emoji.length)];
+  return `<span class="deco${i?" small":""}" style="left:${sp.x}%;top:${sp.y}%;transform:rotate(${Math.round(rnd()*16-8)}deg)">${e}</span>`}).join("");
+ // 배경 전체도 같은 분위기 생성 이미지로 채워 풀샷(contain) 주변 빈공간이 비지 않게 한다
+ return `<div class="collage" style="background-image:url(${generatedFillerSrc(mood,seed+999)})">${items}${decos}</div>`;
 }
 function foot(i,label){return `<div class="pfoot"><span>My.M · @${esc(displayId())}</span><span>${label}</span><span>${String(i+1).padStart(2,"0")} / ${pages.length}</span></div>`}
 function coverPage(pg,i){const p=pgPhoto(pg),c=pgCaption(pg),vol=nextVol();
@@ -493,7 +616,7 @@ function render(){updatePublishState();
  $("#pageNo").textContent=(curPage+1)+" / "+pages.length+(pinned.has(curPage)?" · 고정됨":"");
  $("#pageThumbs").innerHTML=pages.map((pg,i)=>`<button data-go="${i}" class="${i===curPage?"on":""}"><span>${String(i+1).padStart(2,"0")}</span>${esc(pg.label)}</button>`).join("");
  document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{curPage=+b.dataset.go;showAll=false;$("#allBtn").textContent="전체 보기";render()}));
- document.querySelectorAll(".page .ph img,.page .collage img").forEach(img=>img.addEventListener("click",()=>{
+ document.querySelectorAll(".page .ph img,.page .collage img:not(.fillerimg)").forEach(img=>img.addEventListener("click",()=>{
   const lb=$("#lightbox");lb.querySelector("img").src=img.src;lb.classList.add("on")}));
  initQr()}
 function newLayout(onlyPage){buildDeck();
@@ -524,11 +647,11 @@ function renderThumbs(){
   render()}));
  document.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{
   const postId=b.dataset.post;
-  if(postId.startsWith("single:"))photos.splice(+b.dataset.del,1);
-  else{photos=photos.filter(p=>(p.post_id||p.postId)!==postId);
-   igPosts=igPosts.filter(x=>x.id!==postId);selectedPostIds.delete(postId);
-   renderPostSelection()}
-  usedCount=Math.min(usedCount,photos.length);renderThumbs();buildDeck();buildPages(false);render()}))}
+  if(postId.startsWith("single:")){photos.splice(+b.dataset.del,1);
+   usedCount=Math.min(usedCount,photos.length);
+   renderThumbs();buildDeck();buildPages(false);render()}
+  else{ // 인스타 사진 삭제 = 게시물 선택 해제(목록에는 남아 다시 고를 수 있다)
+   selectedPostIds.delete(postId);renderPostSelection();applySelectedPosts()}}))}
 /* 좌측 탭 */
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
@@ -567,18 +690,22 @@ function resize(file){return new Promise(res=>{const img=new Image();const url=U
   c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
   res(c.toDataURL("image/jpeg",.85))};img.onerror=()=>res(url);img.src=url})}
 $("#fileInput").addEventListener("change",async e=>{
- if(igPosts.length){igPosts=[];selectedPostIds.clear();preserveOrder=false;renderPostSelection()}
+ if(!e.target.files.length)return;
+ // 인스타/샘플 사진이 '내 사진 올리기'에 남아 섞이지 않게 지우고, 직접 올린 사진만 유지
+ if(igPosts.length){igPosts=[];selectedPostIds.clear();preserveOrder=false;resetPostFilter();renderPostSelection()}
+ photos=photos.filter(p=>p.source==="upload");
  for(const f of e.target.files){
  const src=await resize(f);
- photos.push({src,caption:await moodCaption(src)})}
+ photos.push({src,caption:await moodCaption(src),source:"upload"})}
+ e.target.value="";
  usedCount=photos.length;renderThumbs();buildDeck();buildPages(false);applyStyle();render();
  toast(photos.length+"장으로 "+pages.length+"페이지 잡지를 만들었어요")});
-$("#sampleBtn").addEventListener("click",()=>{igPosts=[];selectedPostIds.clear();preserveOrder=false;renderPostSelection();
- photos=SAMPLE.map(([src,caption])=>({src,caption}));
+$("#sampleBtn").addEventListener("click",()=>{igPosts=[];selectedPostIds.clear();preserveOrder=false;resetPostFilter();renderPostSelection();
+ photos=SAMPLE.map(([src,caption])=>({src,caption,source:"sample"}));
  usedCount=photos.length;renderThumbs();buildDeck();buildPages(false);applyStyle();render();
  toast("샘플 사진으로 "+pages.length+"페이지 잡지를 만들었어요")});
-$("#clearBtn").addEventListener("click",()=>{photos=[];deck=[];pages=[];usedCount=0;
- igPosts=[];selectedPostIds.clear();preserveOrder=false;renderPostSelection();renderThumbs();render()});
+$("#clearBtn").addEventListener("click",()=>{photos=[];deck=[];pages=[];usedCount=0;pinned.clear();
+ igPosts=[];selectedPostIds.clear();preserveOrder=false;resetPostFilter();renderPostSelection();renderThumbs();render()});
 $("#countMinus").addEventListener("click",()=>{usedCount=Math.max(1,(usedCount||photos.length)-1);buildDeck();buildPages(false);render()});
 $("#countPlus").addEventListener("click",()=>{usedCount=Math.min(photos.length,(usedCount||0)+1);buildDeck();buildPages(false);render()});
 $("#excludeUsed").addEventListener("change",()=>{buildDeck();buildPages(false);render()});
@@ -633,7 +760,7 @@ function displayedPhotoKeys(){
  pages.forEach(pg=>{
   const main=pgPhoto(pg);
   if(main&&main.src){keys.add(photoKey(main));if(main.post_key)keys.add(main.post_key)}
-  (pg.layers||[]).forEach(L=>{const p=layerPhoto(pg,L);
+  (pg.layers||[]).forEach(L=>{if(L.filler)return;const p=layerPhoto(pg,L);
    if(p&&p.src){keys.add(photoKey(p));if(p.post_key)keys.add(p.post_key)}})});
  return [...keys]}
 async function publishToServer(){
@@ -692,16 +819,38 @@ function setIgUi(username,accounts,igUserId){
 function postUsed(post){
  const used=usedKeys();
  return used.has(post.key)||post.photos.some(p=>used.has(p.key))}
+function filteredPosts(){
+ const {from,to,keyword}=postFilter;
+ const terms=keyword.toLowerCase().replace(/#/g,"").split(/\s+/).filter(Boolean);
+ const fromMs=from?new Date(from+"T00:00:00").getTime():null;
+ const toMs=to?new Date(to+"T23:59:59.999").getTime():null;
+ return igPosts.filter(post=>{
+  if(fromMs!=null||toMs!=null){
+   const t=post.timestamp?Date.parse(post.timestamp):NaN;
+   if(!Number.isFinite(t))return false;
+   if(fromMs!=null&&t<fromMs)return false;
+   if(toMs!=null&&t>toMs)return false}
+  if(terms.length){
+   const hay=String(post.caption||"").toLowerCase().replace(/#/g,"");
+   if(!terms.every(term=>hay.includes(term)))return false}
+  return true})}
+function resetPostFilter(){
+ postFilter={from:"",to:"",keyword:""};
+ ["postFrom","postTo","postKeyword"].forEach(id=>{const el=document.getElementById(id);if(el)el.value=""})}
 function updatePostSummary(){
  const selected=igPosts.filter(x=>selectedPostIds.has(x.id));
  const count=selected.reduce((n,x)=>n+x.photos.length,0);
- $("#postSelectSummary").textContent=
-  "게시물 "+igPosts.length+"개 중 "+selected.length+"개 선택 · 사진 "+count+"장"}
+ const shown=filteredPosts().length;
+ const filtering=postFilter.from||postFilter.to||postFilter.keyword;
+ $("#postSelectSummary").textContent=filtering
+  ?"검색 결과 "+shown+"개 (전체 "+igPosts.length+"개) · 선택 "+selected.length+"개 · 사진 "+count+"장"
+  :"게시물 "+igPosts.length+"개 중 "+selected.length+"개 선택 · 사진 "+count+"장"}
 function renderPostSelection(){
  const panel=$("#postSelect");
  if(!igPosts.length){panel.hidden=true;$("#postList").innerHTML="";return}
  panel.hidden=false;
- $("#postList").innerHTML=igPosts.map(post=>{
+ const shown=filteredPosts();
+ $("#postList").innerHTML=shown.length?shown.map(post=>{
   const c=captionParts(post.caption);
   const date=post.timestamp?new Date(post.timestamp).toLocaleDateString("ko-KR"):"";
   return `<label class="postitem" data-post="${esc(post.id)}">
@@ -709,28 +858,46 @@ function renderPostSelection(){
    <img src="${esc(post.cover_src)}" alt="" loading="lazy">
    <span><b>${esc(c.title==="무제"?"(캡션 없음)":c.title)}</b>
    <span class="meta">${esc(date)} · 사진 ${post.photos.length}장${postUsed(post)?' · <span class="usedbadge">이전 발행</span>':""}</span>
-   ${c.full?`<span class="cap">${esc(c.full)}</span>`:""}</span></label>`}).join("");
+   ${c.full?`<span class="cap">${esc(c.full)}</span>`:""}</span></label>`}).join("")
+  :'<div class="postempty">조건에 맞는 게시물이 없어요.<br>기간이나 검색어를 바꿔 다시 검색해 주세요.</div>';
  updatePostSummary();
  document.querySelectorAll("[data-post-check]").forEach(box=>
   box.addEventListener("change",()=>{
    box.checked?selectedPostIds.add(box.dataset.postCheck)
              :selectedPostIds.delete(box.dataset.postCheck);
    updatePostSummary();
-   clearTimeout(applyTimer);applyTimer=setTimeout(()=>applySelectedPosts(),250)}))}
+   clearTimeout(applyTimer);applySelectedPosts()}))}
 function applySelectedPosts(){
  const selected=igPosts.filter(x=>selectedPostIds.has(x.id));
  preserveOrder=true;
+ // 선택한 게시물의 사진만 등록한다. 업로드/샘플/선택 해제한 게시물 사진은 전부 지운다.
  photos=selected.flatMap(post=>post.photos.map(p=>
-  ({...p,caption:post.caption,post_id:post.id,post_key:post.key})));
- usedCount=photos.length;
+  ({...p,caption:post.caption,post_id:post.id,post_key:post.key,source:"ig"})));
+ usedCount=photos.length;pinned.clear();
  renderThumbs();
  if(!photos.length){deck=[];pages=[];render();
   toast("게시물을 하나 이상 선택해 주세요");return}
  buildDeck();buildPages(false);applyStyle();render()}
 $("#postSelectAll").addEventListener("click",()=>{
- selectedPostIds=new Set(igPosts.map(x=>x.id));renderPostSelection();applySelectedPosts()});
+ filteredPosts().forEach(x=>selectedPostIds.add(x.id));
+ renderPostSelection();applySelectedPosts()});
 $("#postSelectNone").addEventListener("click",()=>{
- selectedPostIds.clear();renderPostSelection();applySelectedPosts()});
+ filteredPosts().forEach(x=>selectedPostIds.delete(x.id));
+ renderPostSelection();applySelectedPosts()});
+function runPostSearch(){
+ const from=$("#postFrom").value,to=$("#postTo").value;
+ const keyword=$("#postKeyword").value.trim();
+ if(from&&to&&from>to){toast("시작일이 종료일보다 늦어요. 기간을 확인해 주세요");return}
+ postFilter={from,to,keyword};
+ renderPostSelection();
+ const n=filteredPosts().length;
+ toast(n?"조건에 맞는 게시물 "+n+"개를 보여줘요":"조건에 맞는 게시물이 없어요")}
+$("#postSearchBtn").addEventListener("click",runPostSearch);
+$("#postSearchReset").addEventListener("click",()=>{
+ resetPostFilter();renderPostSelection();toast("검색 조건을 지우고 전체 게시물을 보여줘요")});
+["postFrom","postTo","postKeyword"].forEach(id=>
+ document.getElementById(id).addEventListener("keydown",e=>{
+  if(e.key==="Enter"){e.preventDefault();runPostSearch()}}));
 $("#igConnectBtn").addEventListener("click",()=>{
  const btn=$("#igConnectBtn");
  setLoading(btn,true,"Meta 로그인으로 이동 중…");
@@ -743,14 +910,18 @@ $("#igAccountSel").addEventListener("change",async e=>{
   const d=await r.json().catch(()=>null);
   if(!r.ok||!d||!d.connected){toast((d&&d.message)||"계정을 바꾸지 못했어요");checkIgSession();return}
   serverUsedKeys=new Set(d.used_photo_keys||[]);setIgUi(d.username,d.accounts,d.ig_user_id);
-  igPosts=[];selectedPostIds.clear();renderPostSelection();
+  igPosts=[];selectedPostIds.clear();resetPostFilter();
+  photos=photos.filter(p=>p.source!=="ig");deck=[];pages=[];usedCount=photos.length;
+  renderPostSelection();renderThumbs();render();
   toast("@"+d.username+" 계정으로 바꿨어요");
   loadIgPosts(); // 계정 전환 후에도 다시 누를 필요 없이 자동 불러오기
  }catch(err){toast("계정을 바꾸지 못했어요")}});
 $("#igLogoutBtn").addEventListener("click",async()=>{
  try{await fetch("/api/instagram/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})}catch(e){}
- serverUsedKeys=new Set();igPosts=[];selectedPostIds.clear();preserveOrder=false;
- renderPostSelection();setIgUi(null);
+ serverUsedKeys=new Set();igPosts=[];selectedPostIds.clear();preserveOrder=false;resetPostFilter();
+ photos=photos.filter(p=>p.source!=="ig");
+ if(!photos.length){deck=[];pages=[];usedCount=0}
+ renderPostSelection();renderThumbs();setIgUi(null);render();
  $("#igStatus").textContent="연결을 해제했어요. 다시 연결하거나 ‘내 사진 올리기’로 진행해 주세요.";
  toast("인스타그램 연결을 해제했어요")});
 async function loadIgPosts(){
@@ -775,6 +946,7 @@ async function loadIgPosts(){
    igPosts=[...map.values()]}
   if(!igPosts.length){toast("불러올 사진 게시물이 없어요");return}
   selectedPostIds=new Set(igPosts.map(x=>x.id)); // 기본 전체 선택, 체크 해제로 좁히기
+  resetPostFilter();
   renderPostSelection();applySelectedPosts();
   const photoCount=igPosts.reduce((n,x)=>n+x.photos.length,0);
   toast("게시물 "+igPosts.length+"개·사진 "+photoCount+"장으로 "+pages.length+"페이지 잡지를 만들었어요");

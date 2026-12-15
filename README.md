@@ -5,7 +5,11 @@
 ## 구성
 
 - `index.html` — 지면 시스템 (좌측 탭, 최대 10페이지, 가상 광고 2페이지, 뒷표지 인스타 QR,
-  레이어 배치·풀샷 1장, 스타일 3종, PDF 저장 = 발행)
+  레이어 배치·풀샷 1장, 스타일 3종, PDF 저장 = 발행).
+  게시물 선택은 기간(시작일~종료일)·검색어(캡션·해시태그) 조건으로 검색해 해당 게시물만
+  목록에 보여줄 수 있고, 선택한 게시물의 사진만 등록된다(선택 해제·업로드·샘플·연결 해제 시
+  ‘내 사진 올리기’에 남은 사진은 지워진다). 다수 배치 사진의 빈공간은 캡션 분위기에 맞춘
+  캔버스 생성 이미지(배경·타일)와 하단 이모지/미니미 장식으로 채운다.
 - `api/instagram/auth.js` — 본인 계정 연결 시작 (Meta 통합 로그인,
   `facebook.com/dialog/oauth?client_id&config_id&redirect_uri&response_type=code`)
 - `api/instagram/callback.js` — `graph.facebook.com` 토큰 교환, 권한·공유 계정
