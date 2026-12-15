@@ -10,8 +10,9 @@
   `facebook.com/dialog/oauth?client_id&config_id&redirect_uri&response_type=code`)
 - `api/instagram/callback.js` — `graph.facebook.com` 토큰 교환, 권한·공유 계정
   확인, 토큰 암호화 저장, 세션 발급
-- `api/instagram/media.js` — 공유된 본인 계정 재확인 후 게시물 사진 조회,
-  계정 전환, 이전 발행 사진 키
+- `api/instagram/media.js` — 공유된 본인 계정 재확인 후 게시물 조회
+  (캐러셀 자식 사진 전부 + 캡션 원문, 게시물 단위 `posts` 응답),
+  계정 전환, 이전 발행 사진 키. 공유 목록 30초·게시물 60초 인메모리 캐시
 - `api/instagram/logout.js` — 연결 해제
 - `api/issues.js` — 발행본 공개 갤러리 저장/조회, 이전 발행 사진 서버 기록
 - `api/_lib.js` — 공용 (Supabase, 세션 쿠키, 토큰 AES-256-GCM 암호화)
@@ -54,8 +55,10 @@
    - `SESSION_SECRET` (긴 무작위 문자열)
    - `TOKEN_ENCRYPTION_KEY` (32바이트: hex 64자 또는 base64.
      예: `openssl rand -hex 32`)
-4. 재배포 후 확인: `/api/issues`가 `configured:true`, 화면 계정 탭에서 연결 →
-   사진 불러오기 → PDF 발행 → 공개 갤러리에 표지 카드가 뜨는지.
+4. 재배포 후 확인: `/api/issues`가 `configured:true`, 화면 계정 탭에서
+   "인스타그램 연결하고 사진 불러오기" 한 번 → 게시물이 자동으로 불러와지고
+   선택 목록이 뜨는지 → 체크를 바꿔 지면이 바로 바뀌는지 → PDF 발행 →
+   공개 갤러리에 표지 카드가 뜨는지.
 
 주의: `TOKEN_ENCRYPTION_KEY`를 바꾸면 저장된 토큰을 읽을 수 없어 재연결이 필요하다.
 옛 Instagram Login으로 연결된 행(`account_type`이 `unified`가 아님)은 통합

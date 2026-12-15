@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>My.M — 내 사진 패션잡지</title>
 <meta name="description" content="본인 인스타그램 사진으로 만드는 최대 10페이지 패션잡지 놀이, My.M">
+<link rel="preconnect" href="https://www.facebook.com">
+<link rel="dns-prefetch" href="https://www.facebook.com">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 /* 얼굴 가리지 않기 규칙 (필수): 제호·커버라인·광고 카피·캡션 등 어떤 글자도 사진 속 얼굴 위에 올라가지 않는다.
@@ -57,6 +59,21 @@ input[type=file]{width:100%;font-size:13.5px}
 .thumb textarea{width:100%;border:0;border-top:1px solid #eee3cd;padding:6px;font-size:12px;resize:vertical;min-height:42px;font-family:inherit}
 .thumb .del{width:100%;border:0;background:#f3ead9;padding:5px;font-size:12px}
 .combo{font-size:12.5px;color:var(--muted);text-align:center;margin-top:10px}
+.btn.loading{opacity:.65;pointer-events:none}
+.postselect{margin-top:16px;border-top:1px solid #ddd2bd;padding-top:14px}
+.postselect h3{margin:0 0 4px;font-family:var(--serif);font-size:18px}
+.posttools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.posttools button{border:1.5px solid #cbbfa8;background:#fff;border-radius:999px;padding:8px;font-weight:800;font-size:13px}
+.postlist{display:grid;gap:8px;margin-top:10px;max-height:430px;overflow:auto;padding-right:2px}
+.postitem{display:grid;grid-template-columns:22px 54px minmax(0,1fr);gap:10px;align-items:center;background:#fff;border:1.5px solid #ddd2bd;border-radius:12px;padding:8px;cursor:pointer}
+.postitem:has(input:checked){border-color:var(--accent)}
+.postitem input{width:19px;height:19px;accent-color:var(--accent)}
+.postitem img{width:54px;height:54px;object-fit:cover;object-position:center top;border-radius:8px}
+.postitem b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.postitem .meta{font-size:11.5px;color:var(--muted);margin-top:2px}
+.postitem .cap{font-size:12px;color:var(--muted);line-height:1.45;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+.usedbadge{color:var(--accent-d);font-weight:800}
+.thumb .count{background:var(--cream);font-size:11.5px;font-weight:800;padding:4px 7px}
 /* 중앙 지면 */
 .stagewrap{min-width:0}
 .stage{display:flex;justify-content:center}
@@ -78,6 +95,7 @@ html[data-style="b"] .band .mast{letter-spacing:-.02em}
 .ph img{width:100%;height:100%;object-fit:cover;object-position:center top;cursor:zoom-in}
 .coverline{background:var(--band);color:var(--band-ink);padding:14px 20px 16px;flex:none;border-top:3px solid var(--accent)}
 .coverline .cl{font-family:var(--serif);font-size:clamp(20px,4vw,30px);font-weight:700;line-height:1.25}
+.coverline .subline{font-size:14px;line-height:1.5;margin-top:5px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .coverline .meta{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.9}
 .barcode{font-family:monospace;letter-spacing:2px}
 .phead{padding:20px 24px 8px;flex:none}
@@ -195,15 +213,22 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
   </div>
 
   <section class="tabpane on" id="pane-account">
-   <h2>인스타그램 아이디</h2>
-   <p>본인 계정 전용 서비스예요. 타인 계정은 사용할 수 없어요.</p>
-   <input type="text" id="instaId" placeholder="@내아이디" autocomplete="off">
+   <h2>인스타그램 연결</h2>
+   <p>버튼 한 번이면 본인 계정 게시물을 불러와 바로 잡지를 만들어요. 아이디 입력과 체크는 필요 없어요.</p>
+   <input type="text" id="instaId" placeholder="@내아이디 (선택)" autocomplete="off">
+   <button class="btn" id="igConnectBtn">인스타그램 연결하고 사진 불러오기</button>
+   <p class="notice" id="igStatus" aria-live="polite">본인 프로페셔널 계정 전용이에요. 연결되면 게시물 선택이 바로 열려요.</p>
    <label class="check"><input type="checkbox" id="ownCheck">
-    <span>본인 계정입니다. 내 사진으로만 잡지를 만들며, 발행본이 공개 갤러리에 오르는 데 동의해요.</span></label>
-   <button class="btn" id="igConnectBtn">인스타그램 본인 계정 연결</button>
-   <p class="notice" id="igStatus">Meta 통합 로그인으로 본인 계정만 연결해요. 타인 계정은 사용할 수 없고, 프로페셔널(비즈니스·크리에이터) 계정이 Meta 비즈니스 포트폴리오에 있어야 해요. 개인 계정은 크리에이터로 전환하거나 ‘내 사진 올리기’로 진행해 주세요.</p>
+    <span>본인 사진이며 발행본 공개 갤러리 게시에 동의해요. (연결하면 자동 체크)</span></label>
    <select id="igAccountSel" hidden aria-label="연결된 계정 고르기" style="width:100%;margin:6px 0;padding:10px;border:1px solid #ccc;border-radius:10px"></select>
-   <button class="btn sub" id="igLoadBtn" hidden>연결된 계정 사진 불러오기</button>
+   <div class="postselect" id="postSelect" hidden>
+    <h3>게시물 선택</h3>
+    <p id="postSelectSummary">게시물을 불러왔어요.</p>
+    <div class="posttools"><button id="postSelectAll" type="button">전체 선택</button><button id="postSelectNone" type="button">선택 해제</button></div>
+    <div class="postlist" id="postList"></div>
+    <p class="notice">체크를 바꾸면 선택한 게시물의 사진 전부(캐러셀 포함)와 캡션이 바로 지면에 반영돼요.</p>
+   </div>
+   <button class="btn sub" id="igLoadBtn" hidden>게시물 다시 불러오기</button>
    <button class="btn sub" id="igLogoutBtn" hidden>연결 해제</button>
    <button class="btn sub" id="sampleBtn">샘플 사진으로 만들기</button>
   </section>
@@ -279,7 +304,8 @@ const SAMPLE=[
  ["https://picsum.photos/seed/mym-light/900/1200","빛과 그림자 사이\n대비 속에서 찾은 균형 #흑백감성"],
  ["https://picsum.photos/seed/mym-walk/900/1200","오후의 산책\n천천히, 그러나 확실하게 #산책"],
  ["https://picsum.photos/seed/mym-night/900/1200","밤의 도서관\n밤은 다른 얼굴을 보여준다 #밤촬영회"]];
-let photos=[];            // {src, caption}
+let photos=[];            // {src, caption, key, post_id, post_key}
+let igPosts=[], selectedPostIds=new Set(), preserveOrder=false;
 let deck=[];              // 이번 호에 쓰는 사진 순서
 let usedCount=0, styleMode="auto", curPage=0, combo=1, showAll=false;
 let pinned=new Set(), pages=[]; // {kind,label,template,photo}
@@ -291,10 +317,11 @@ function instaId(){return $("#instaId").value.trim().replace(/^@/,"")}
 function displayId(){return instaId()||"your_id"}
 function volKey(){return "mym_vol_"+displayId()}
 function nextVol(){return (parseInt(localStorage.getItem(volKey())||"0",10)||0)+1}
-function captionParts(c){const lines=String(c||"").split("\n").map(s=>s.trim()).filter(Boolean);
- const tags=(String(c||"").match(/#[^\s#]+/g)||[]).join(" ");
- return {title:(lines[0]||"무제").replace(/#[^\s#]+/g,"").trim()||"무제",
- body:lines.slice(1).join(" ").replace(/#[^\s#]+/g,"").trim(),tags}}
+function captionParts(c){const raw=String(c||"").trim();
+ const tags=(raw.match(/#[^\s#]+/g)||[]).join(" ");
+ const lines=raw.split("\n").map(x=>x.replace(/#[^\s#]+/g,"").trim()).filter(Boolean);
+ return {title:lines[0]||"무제",body:lines.slice(1).join("\n"),tags,full:lines.join("\n")}}
+const nl2br=s=>esc(s).replace(/\n/g,"<br>");
 function photoKey(p){if(p.key)return p.key; /* 인스타 사진은 게시물 id 기반 키(서버 기록과 동일) */
  let h=0;const s=p.src;for(let i=0;i<s.length;i+=Math.max(1,Math.floor(s.length/400))){h=(h*31+s.charCodeAt(i))>>>0}
  return s.length+":"+h}
@@ -304,23 +331,39 @@ function shuffled(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 function buildDeck(){ // 이전 발행 사진 제외 우선, 부족하면 재사용
  const used=usedKeys(), exclude=$("#excludeUsed").checked;
  const fresh=photos.filter(p=>!used.has(photoKey(p))), old=photos.filter(p=>used.has(photoKey(p)));
- const pool=exclude?[...shuffled(fresh),...shuffled(old)]:shuffled(photos);
+ // 인스타에서 직접 고른 게시물은 고른 순서 그대로 쓴다(글·사진 짝 유지).
+ // 이전 발행 여부는 선택 목록에 표시하고, 뺄지는 사용자가 체크 해제로 정한다.
+ const pool=preserveOrder?[...photos]
+  :(exclude?[...shuffled(fresh),...shuffled(old)]:shuffled(photos));
  deck=pool.slice(0,Math.max(0,Math.min(usedCount||pool.length,pool.length)));
  if(exclude&&fresh.length&&fresh.length<deck.length)toast("새 사진이 부족해 이전 발행 사진을 일부 다시 썼어요")}
-function photoAt(i){return deck.length?deck[i%deck.length]:{src:"",caption:""}}
+function photoAt(i){return deck.length?deck[((i%deck.length)+deck.length)%deck.length]:{src:"",caption:""}}
+/* 게시물 단위 묶음: 캐러셀 자식은 같은 게시물로 묶어 글과 사진이 어긋나지 않게 한다 */
+function deckGroups(){const map=new Map();
+ deck.forEach((p,i)=>{const id=p.post_id||p.postId||("single:"+i);
+  if(!map.has(id))map.set(id,{id,caption:p.caption||"",photos:[],deckIndex:i,
+   permalink:p.permalink||null,timestamp:p.timestamp||null});
+  map.get(id).photos.push(p)});
+ return [...map.values()]}
+function pgPhoto(pg){return pg.group?pg.group.photos[0]:photoAt(pg.photo)}
+function pgCaption(pg){return captionParts(pg.group?pg.group.caption:pgPhoto(pg).caption)}
+function layerPhoto(pg,L){return pg.group&&pg.group.photos.length>1
+ ?pg.group.photos[((L.off%pg.group.photos.length)+pg.group.photos.length)%pg.group.photos.length]
+ :photoAt(pg.photo+L.off)}
 /* 최대 10페이지: 표지·목차·광고·화보×5·광고·뒷표지. 사진 부족 시 화보부터 축소 */
 function buildPages(keepTemplates){
- const picCount=Math.min(5,Math.max(1,deck.length-1));
+ const groups=deckGroups();
+ const picCount=Math.min(5,Math.max(1,groups.length));
  const seq=[["cover","표지"],["toc","목차"],["ad","가상 광고"]];
  const pics=Array.from({length:picCount},(_,i)=>["pic","화보 "+(i+1)]);
  seq.push(...pics.slice(0,3),["ad","가상 광고"],...pics.slice(3),["back","뒷표지"]);
- let photoIdx=0;
  pages=seq.map(([kind,label],i)=>{
   const prev=keepTemplates&&pages[i]&&pages[i].kind===kind?pages[i]:null;
   const pinnedPage=keepTemplates&&pinned.has(i)&&prev;
-  return {kind,label,photo:photoIdx++,
+  const group=groups.length?groups[i%groups.length]:null;
+  return {kind,label,group,photo:group?group.deckIndex:i,
    template:pinnedPage?prev.template:pick(TEMPLATES[kind]),
-   layers:pinnedPage?prev.layers:makeLayers()}});
+   layers:pinnedPage?prev.layers:makeLayers(group)}});
  if(curPage>=pages.length)curPage=pages.length-1}
 function analyzeStyle(cb){const src=photoAt(0).src;if(!src)return cb("a");
  const img=new Image();img.crossOrigin="anonymous";
@@ -335,8 +378,11 @@ function applyStyle(){if(styleMode!=="auto"){document.documentElement.dataset.st
   $("#styleHint").textContent="자동 추천: "+({a:"A 보그형 — 어둡고 극적인 사진",b:"B 엘르형 — 밝고 선명한 사진",c:"C 바자형 — 밝고 차분한 사진"}[s])})}
 
 /* 레이어 배치 생성: 1~4장, 크기 랜덤, 살짝 겹침. 보조 사진은 하단 모서리에만(얼굴 보호). */
-function makeLayers(){
- const n=1+Math.floor(Math.random()*4); // 1~4장
+function makeLayers(group){
+ const groupCount=group?group.photos.length:1;
+ let n=1+Math.floor(Math.random()*4); // 1~4장
+ // 캐러셀 게시물은 자식 사진을 최대 4장까지 레이어로 함께 보여준다
+ if(groupCount>1)n=Math.min(4,groupCount);
  const style=document.documentElement.dataset.style||"a";
  // 풀샷 1장은 언제나: 메인은 스타일·장수와 무관하게 전체 영역에 잘리지 않게(contain) 고정
  const layers=[{main:true,off:0,x:0,y:0,w:100,h:100,r:0}];
@@ -345,18 +391,19 @@ function makeLayers(){
   a:[{x:58,y:56},{x:6,y:64},{x:66,y:52}],          // 우하단 계단식
   b:[{x:62,y:58},{x:2,y:62},{x:70,y:52}],          // 경쾌하게 흩뿌림
   c:[{x:2,y:62},{x:74,y:62},{x:38,y:68}]}[style];   // 하단 대칭
+ const childOffs=groupCount>1?shuffled(Array.from({length:groupCount-1},(_,k)=>k+1)):null;
  for(let i=1;i<n;i++){
   const sp=spots[i-1];
   const w=24+Math.random()*16;                     // 크기 랜덤 24~40%
   const y=Math.max(52,sp.y);                       // 얼굴 영역(상단) 침범 금지
   const h=Math.min(w*(1.05+Math.random()*.45),98-y);
   const rot=style==="c"?(Math.random()*2-1):style==="b"?(Math.random()*10-5):(Math.random()*5-2.5);
-  layers.push({main:false,off:i,x:Math.min(sp.x,96-w),y,w,h,r:rot});
+  layers.push({main:false,off:childOffs?childOffs[i-1]:i,x:Math.min(sp.x,96-w),y,w,h,r:rot});
  }
  return layers;
 }
 function collageHtml(pg){
- if(!pg.layers||!pg.layers.length)pg.layers=makeLayers();
+ if(!pg.layers||!pg.layers.length)pg.layers=makeLayers(pg.group);
  // 풀샷 보장: 메인 레이어가 없으면 추가하고, 있으면 정확히 1장만 전체 영역으로 강제
  let mainSeen=false;
  pg.layers=pg.layers.map(L=>{
@@ -364,42 +411,46 @@ function collageHtml(pg){
   return L.main?{...L,main:false}:L});
  if(!mainSeen)pg.layers.unshift({main:true,off:0,x:0,y:0,w:100,h:100,r:0});
  const items=pg.layers.map((L,i)=>{
-  const p=photoAt(pg.photo+L.off);
+  const p=layerPhoto(pg,L);
   return `<div class="layer${L.main?" main":""}" style="left:${L.x}%;top:${L.y}%;width:${L.w}%;height:${L.h}%;transform:rotate(${L.r}deg);z-index:${i+1}"><img src="${esc(p.src)}" alt=""></div>`;
  }).join("");
  const sticker=pg.layers.length>1?`<span class="sticker" style="left:5%;bottom:5%">PHOTO ×${pg.layers.length}</span>`:"";
  return `<div class="collage">${items}${sticker}</div>`;
 }
 function foot(i,label){return `<div class="pfoot"><span>My.M · @${esc(displayId())}</span><span>${label}</span><span>${String(i+1).padStart(2,"0")} / ${pages.length}</span></div>`}
-function coverPage(pg,i){const p=photoAt(pg.photo),c=captionParts(p.caption),vol=nextVol();
+function coverPage(pg,i){const p=pgPhoto(pg),c=pgCaption(pg),vol=nextVol();
  const date=new Date().toLocaleDateString("ko-KR",{year:"numeric",month:"long"});
- const line=`<div class="coverline"><div class="cl">${esc(c.title)}</div>
+ const line=`<div class="coverline"><div class="cl">${esc(c.title)}</div>${c.body?`<div class="subline">${esc(c.body.split("\n")[0])}</div>`:""}
   <div class="meta"><span>@${esc(displayId())}</span><span>Vol.${vol} · ${date}</span><span class="barcode">||||| || ||||</span></div></div>`;
  if(pg.template==="side")return `<div style="flex:1;display:grid;grid-template-columns:74px 1fr;min-height:0">
   <div class="band" style="writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center"><span class="mast" style="font-size:52px">My.M</span></div>
   <div class="ph"><img src="${esc(p.src)}" alt=""></div></div>${line}`;
  return `<div class="band"><div class="mast">My.M</div><div class="sub">${pg.template==="band2"?"The Personal Fashion Issue":"My Magazine, My Moment"}</div></div>
  <div class="ph"><img src="${esc(p.src)}" alt=""></div>${line}`}
-function tocPage(pg,i){const p=photoAt(pg.photo);
- const longest=[...deck].map(x=>captionParts(x.caption)).sort((a,b)=>b.body.length-a.body.length)[0]||captionParts(p.caption);
+function tocPage(pg,i){const p=pgPhoto(pg);
+ const longest=pgCaption(pg); // 이 페이지 사진의 캡션만 쓴다(다른 글 섞지 않기)
  if(pg.template==="quote")return `<div class="phead"><div class="kicker">Editor's Note</div></div>
   <div class="quote">“${esc(longest.title)}”</div><div class="ph"><img src="${esc(p.src)}" alt=""></div>
-  <div class="pbody">${esc(longest.body||"내 사진으로 만든 나만의 잡지, My.M.")}<div class="tags">${esc(longest.tags)}</div></div>${foot(i,"Contents")}`;
+  <div class="pbody">${longest.body?nl2br(longest.body):"내 사진으로 만든 나만의 잡지, My.M."}<div class="tags">${esc(longest.tags)}</div></div>${foot(i,"Contents")}`;
  if(pg.template==="split")return `<div class="split lr"><div class="ph"><img src="${esc(p.src)}" alt=""></div>
   <div class="txt"><div class="kicker">Editor's Note</div><h3>${esc(longest.title)}</h3>
-  <p>${esc(longest.body||"내 사진으로 만든 나만의 잡지, My.M.")}</p><p class="tags">${esc(longest.tags)}</p>
+  <p>${longest.body?nl2br(longest.body):"내 사진으로 만든 나만의 잡지, My.M."}</p><p class="tags">${esc(longest.tags)}</p>
   <p class="byline">글·사진 @${esc(displayId())}</p></div></div>${foot(i,"Contents")}`;
- const rows=pages.map((x,j)=>`<div><span><b>${esc(x.label)}</b> ${x.kind==="ad"?'<span class="adtag">가상 광고</span>':esc(captionParts(photoAt(x.photo).caption).title)}</span><span>${String(j+1).padStart(2,"0")}</span></div>`).join("");
+ const rows=pages.map((x,j)=>`<div><span><b>${esc(x.label)}</b> ${x.kind==="ad"?'<span class="adtag">가상 광고</span>':esc(pgCaption(x).title)}</span><span>${String(j+1).padStart(2,"0")}</span></div>`).join("");
  return `<div class="phead"><div class="kicker">Contents</div><h3>이번 호 목차</h3>
   <div class="byline">@${esc(displayId())}의 사진으로 만든 Vol.${nextVol()} · 총 ${pages.length}페이지</div></div>
   <div class="toc">${rows}</div><div class="ph"><img src="${esc(p.src)}" alt=""></div>${foot(i,"Contents")}`}
-function picPage(pg,i){const p=photoAt(pg.photo),c=captionParts(p.caption);
+function picPage(pg,i){const c=pgCaption(pg);
+ const body=c.body?nl2br(c.body):(c.full?"":"한 장의 사진이 한 편의 이야기가 되는 순간.");
+ const date=pg.group&&pg.group.timestamp?new Date(pg.group.timestamp).toLocaleDateString("ko-KR"):"";
+ const byline="글·사진 @"+esc(displayId())+(date?" · "+esc(date):"")+
+  (pg.group&&pg.group.photos.length>1?" · 사진 "+pg.group.photos.length+"장":"");
  if(pg.template==="full")return `<div class="phead"><div class="kicker">Photo Story</div><h3>${esc(c.title)}</h3>
-  <div class="byline">사진 @${esc(displayId())}</div></div>${collageHtml(pg)}
-  <div class="pbody">${esc(c.body||"한 장의 사진이 한 편의 이야기가 되는 순간.")} <span class="tags">${esc(c.tags)}</span></div>${foot(i,pg.label)}`;
+  <div class="byline">${byline}</div></div>${collageHtml(pg)}
+  <div class="pbody">${body} <span class="tags">${esc(c.tags)}</span></div>${foot(i,pg.label)}`;
  const txt=`<div class="txt"><div class="kicker">Photo Story</div><h3>${esc(c.title)}</h3>
-  <p>${esc(c.body||"한 장의 사진이 한 편의 이야기가 되는 순간.")}</p><p class="tags">${esc(c.tags)}</p>
-  <p class="byline">사진 @${esc(displayId())}</p></div>`;
+  <p>${body}</p><p class="tags">${esc(c.tags)}</p>
+  <p class="byline">${byline}</p></div>`;
  const ph=collageHtml(pg);
  return `<div class="split ${pg.template}">${pg.template==="lr"?ph+txt:txt+ph}</div>${foot(i,pg.label)}`}
 function adCopy(p){const c=captionParts(p.caption),t=(c.title+" "+c.body+" "+c.tags);
@@ -408,14 +459,14 @@ function adCopy(p){const c=captionParts(p.caption),t=(c.title+" "+c.body+" "+c.t
  if(/밤|night|도서관/i.test(t))return{brand:"NOIR PARFUM",line:"밤은, 가장 솔직한 향을 남긴다",sub:c.title+" — 어둠 속에서 더 선명해지는 존재감."};
  if(/가을|낙엽|autumn/i.test(t))return{brand:"ATELIER M",line:"계절을 입는 가장 조용한 방법",sub:c.title+" — 바람의 온도에 맞춘 한 벌."};
  return{brand:"MAISON M",line:"당신의 순간이, 하나의 장면이 된다",sub:c.title+" — 일상을 화보로 바꾸는 선택."}}
-function adPage(pg,i){const p=photoAt(pg.photo),ad=adCopy(p);
+function adPage(pg,i){const p=pgPhoto(pg),ad=adCopy(p);
  return `<div class="adtop"><span>Advertisement</span><span>My.M Vol.${nextVol()}</span></div>
  <div class="ph"><img src="${esc(p.src)}" alt=""></div>
  <div class="adcopy"><div class="brand">${esc(ad.brand)}</div>
  <div class="line">${esc(ad.line)}</div>
  ${pg.template==="classic"?`<div class="sub2">${esc(ad.sub)}</div>`:""}
  <div class="disc">가상 광고 · 실제 브랜드가 아닙니다</div></div>${foot(i,"가상 광고")}`}
-function backPage(pg,i){const p=photoAt(pg.photo),id=displayId();
+function backPage(pg,i){const p=pgPhoto(pg),id=displayId();
  const qr=`<div class="qrbox"><a class="qr" id="instaQr" href="https://www.instagram.com/${esc(id)}/" target="_blank" rel="noopener">@${esc(id)}</a>
   <div><h4>@${esc(id)}</h4><p>QR을 찍으면 인스타그램 프로필이 열려요.<br>
   <a href="https://www.instagram.com/${esc(id)}/" target="_blank" rel="noopener">instagram.com/${esc(id)}</a><br>
@@ -447,16 +498,37 @@ function render(){updatePublishState();
  initQr()}
 function newLayout(onlyPage){buildDeck();
  if(onlyPage==null){combo++;buildPages(true)}
- else if(pages[onlyPage]){pages[onlyPage].template=pick(TEMPLATES[pages[onlyPage].kind]);
-  pages[onlyPage].photo=Math.floor(Math.random()*Math.max(1,deck.length));
-  pages[onlyPage].layers=makeLayers()}
+ else if(pages[onlyPage]){const pg=pages[onlyPage],groups=deckGroups();
+  pg.template=pick(TEMPLATES[pg.kind]);
+  pg.group=groups.length?pick(groups):null;
+  pg.photo=pg.group?pg.group.deckIndex:0;
+  pg.layers=makeLayers(pg.group)}
  applyStyle();render()}
-function renderThumbs(){$("#thumbs").innerHTML=photos.map((p,i)=>`<div class="thumb">
- <img src="${esc(p.src)}" alt=""><textarea data-i="${i}" placeholder="캡션 첫 줄이 제목이 돼요">${esc(p.caption)}</textarea>
- <button class="del" data-del="${i}">삭제</button></div>`).join("");
- document.querySelectorAll(".thumb textarea").forEach(t=>t.addEventListener("input",()=>{photos[+t.dataset.i].caption=t.value;render()}));
+function renderThumbs(){
+ const reps=[];const seen=new Map();
+ photos.forEach((p,i)=>{const id=p.post_id||p.postId||("single:"+i);
+  if(!seen.has(id)){seen.set(id,{p,i,id,count:0});reps.push(seen.get(id))}
+  seen.get(id).count++});
+ $("#thumbs").innerHTML=reps.map(r=>`<div class="thumb">
+ <img src="${esc(r.p.src)}" alt="">${r.count>1?`<div class="count">게시물 사진 ${r.count}장</div>`:""}
+ <textarea data-i="${r.i}" data-post="${esc(r.id)}" placeholder="캡션 첫 줄이 제목이 돼요">${esc(r.p.caption)}</textarea>
+ <button class="del" data-del="${r.i}" data-post="${esc(r.id)}">삭제</button></div>`).join("");
+ document.querySelectorAll(".thumb textarea").forEach(t=>t.addEventListener("input",()=>{
+  const postId=t.dataset.post;
+  photos.forEach(p=>{if((p.post_id||p.postId)===postId)p.caption=t.value});
+  if(!postId.startsWith("single:")){
+   const post=igPosts.find(x=>x.id===postId);
+   if(post){post.caption=t.value;post.photos.forEach(p=>p.caption=t.value)}
+   pages.forEach(pg=>{if(pg.group&&pg.group.id===postId)pg.group.caption=t.value});
+  }else if(photos[+t.dataset.i])photos[+t.dataset.i].caption=t.value;
+  render()}));
  document.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{
-  photos.splice(+b.dataset.del,1);usedCount=Math.min(usedCount,photos.length);renderThumbs();buildDeck();buildPages(false);render()}))}
+  const postId=b.dataset.post;
+  if(postId.startsWith("single:"))photos.splice(+b.dataset.del,1);
+  else{photos=photos.filter(p=>(p.post_id||p.postId)!==postId);
+   igPosts=igPosts.filter(x=>x.id!==postId);selectedPostIds.delete(postId);
+   renderPostSelection()}
+  usedCount=Math.min(usedCount,photos.length);renderThumbs();buildDeck();buildPages(false);render()}))}
 /* 좌측 탭 */
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
@@ -494,15 +566,19 @@ function resize(file){return new Promise(res=>{const img=new Image();const url=U
   const c=document.createElement("canvas");c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
   c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
   res(c.toDataURL("image/jpeg",.85))};img.onerror=()=>res(url);img.src=url})}
-$("#fileInput").addEventListener("change",async e=>{for(const f of e.target.files){
+$("#fileInput").addEventListener("change",async e=>{
+ if(igPosts.length){igPosts=[];selectedPostIds.clear();preserveOrder=false;renderPostSelection()}
+ for(const f of e.target.files){
  const src=await resize(f);
  photos.push({src,caption:await moodCaption(src)})}
  usedCount=photos.length;renderThumbs();buildDeck();buildPages(false);applyStyle();render();
  toast(photos.length+"장으로 "+pages.length+"페이지 잡지를 만들었어요")});
-$("#sampleBtn").addEventListener("click",()=>{photos=SAMPLE.map(([src,caption])=>({src,caption}));
+$("#sampleBtn").addEventListener("click",()=>{igPosts=[];selectedPostIds.clear();preserveOrder=false;renderPostSelection();
+ photos=SAMPLE.map(([src,caption])=>({src,caption}));
  usedCount=photos.length;renderThumbs();buildDeck();buildPages(false);applyStyle();render();
  toast("샘플 사진으로 "+pages.length+"페이지 잡지를 만들었어요")});
-$("#clearBtn").addEventListener("click",()=>{photos=[];deck=[];pages=[];usedCount=0;renderThumbs();render()});
+$("#clearBtn").addEventListener("click",()=>{photos=[];deck=[];pages=[];usedCount=0;
+ igPosts=[];selectedPostIds.clear();preserveOrder=false;renderPostSelection();renderThumbs();render()});
 $("#countMinus").addEventListener("click",()=>{usedCount=Math.max(1,(usedCount||photos.length)-1);buildDeck();buildPages(false);render()});
 $("#countPlus").addEventListener("click",()=>{usedCount=Math.min(photos.length,(usedCount||0)+1);buildDeck();buildPages(false);render()});
 $("#excludeUsed").addEventListener("change",()=>{buildDeck();buildPages(false);render()});
@@ -552,16 +628,24 @@ function coverThumbnail(){return new Promise(res=>{
   c.getContext("2d").drawImage(img,(c.width-dw)/2,0,dw,dh); /* 상단 기준: 얼굴 안 잘림 */
   res(c.toDataURL("image/jpeg",.72))}catch(e){res(null)}};
  img.onerror=()=>res(null);img.src=p.src})}
+function displayedPhotoKeys(){
+ const keys=new Set();
+ pages.forEach(pg=>{
+  const main=pgPhoto(pg);
+  if(main&&main.src){keys.add(photoKey(main));if(main.post_key)keys.add(main.post_key)}
+  (pg.layers||[]).forEach(L=>{const p=layerPhoto(pg,L);
+   if(p&&p.src){keys.add(photoKey(p));if(p.post_key)keys.add(p.post_key)}})});
+ return [...keys]}
 async function publishToServer(){
  try{
   const r=await fetch("/api/issues",{method:"POST",headers:{"Content-Type":"application/json"},
    body:JSON.stringify({style:styleMode,page_count:pages.length,
     cover_thumbnail:await coverThumbnail(),
-    photo_keys:deck.map(photoKey),
+    photo_keys:displayedPhotoKeys(),
     layout:pages.map(pg=>({kind:pg.kind,label:pg.label,template:pg.template}))})});
   const d=await r.json().catch(()=>null);
   if(r.ok&&d&&d.issue){
-   deck.forEach(p=>serverUsedKeys.add(photoKey(p)));
+   displayedPhotoKeys().forEach(k=>serverUsedKeys.add(k));
    toast("공개 갤러리에 Vol."+d.issue.vol+" 발행됐어요");
    loadGallery();return true}
   if(r.status===401)toast("본인 계정 연결 전이라 이 브라우저에만 기록했어요");
@@ -574,7 +658,7 @@ function publish(){if(!photos.length)return toast("먼저 사진을 올려 잡�
  toast("인쇄 창에서 'PDF로 저장'을 고르면 Vol."+vol+" 발행이 돼요");
  setTimeout(()=>{window.print();document.title=oldTitle;
   localStorage.setItem(volKey(),String(vol));
-  const used=usedKeys();deck.forEach(p=>used.add(photoKey(p)));
+  const used=usedKeys();displayedPhotoKeys().forEach(k=>used.add(k));
   localStorage.setItem("mym_used_photos",JSON.stringify([...used]));
   const list=JSON.parse(localStorage.getItem("mym_library")||"[]");
   list.push({id:instaId(),vol,pages:pages.length,date:new Date().toLocaleDateString("ko-KR")});
@@ -584,8 +668,13 @@ $("#pdfBtn").addEventListener("click",publish);
 $("#pdfBtn2").addEventListener("click",publish);
 $("#instaId").addEventListener("input",render);
 $("#ownCheck").addEventListener("change",updatePublishState);
-/* 본인 계정 공식 API 연결 */
-let igConnected=false;
+/* 본인 계정 공식 API 연결 — 원클릭: 연결하면 게시물을 자동으로 불러오고,
+   게시물 체크를 바꾸면 별도 적용 버튼 없이 바로 지면에 반영된다. */
+let igConnected=false, igLoading=false, applyTimer=null;
+function setLoading(btn,on,text){
+ if(!btn)return;
+ if(on){btn.dataset.label=btn.textContent;btn.textContent=text;btn.disabled=true;btn.classList.add("loading")}
+ else{btn.textContent=btn.dataset.label||btn.textContent;btn.disabled=false;btn.classList.remove("loading")}}
 function setIgUi(username,accounts,igUserId){
  igConnected=!!username;
  $("#igConnectBtn").hidden=igConnected;
@@ -598,9 +687,54 @@ function setIgUi(username,accounts,igUserId){
  }else{sel.hidden=true;sel.innerHTML=""}
  if(username){
   $("#instaId").value=username;$("#ownCheck").checked=true;
-  $("#igStatus").textContent="@"+username+" 본인 계정이 연결됐어요. 사진을 불러오면 이전 발행에 쓴 사진은 서버 기록 기준으로 빼고 만들어요.";
+  $("#igStatus").textContent="@"+username+" 연결됐어요. 게시물을 고르면 바로 잡지에 반영돼요.";
   render()}}
+function postUsed(post){
+ const used=usedKeys();
+ return used.has(post.key)||post.photos.some(p=>used.has(p.key))}
+function updatePostSummary(){
+ const selected=igPosts.filter(x=>selectedPostIds.has(x.id));
+ const count=selected.reduce((n,x)=>n+x.photos.length,0);
+ $("#postSelectSummary").textContent=
+  "게시물 "+igPosts.length+"개 중 "+selected.length+"개 선택 · 사진 "+count+"장"}
+function renderPostSelection(){
+ const panel=$("#postSelect");
+ if(!igPosts.length){panel.hidden=true;$("#postList").innerHTML="";return}
+ panel.hidden=false;
+ $("#postList").innerHTML=igPosts.map(post=>{
+  const c=captionParts(post.caption);
+  const date=post.timestamp?new Date(post.timestamp).toLocaleDateString("ko-KR"):"";
+  return `<label class="postitem" data-post="${esc(post.id)}">
+   <input type="checkbox" data-post-check="${esc(post.id)}" ${selectedPostIds.has(post.id)?"checked":""}>
+   <img src="${esc(post.cover_src)}" alt="" loading="lazy">
+   <span><b>${esc(c.title==="무제"?"(캡션 없음)":c.title)}</b>
+   <span class="meta">${esc(date)} · 사진 ${post.photos.length}장${postUsed(post)?' · <span class="usedbadge">이전 발행</span>':""}</span>
+   ${c.full?`<span class="cap">${esc(c.full)}</span>`:""}</span></label>`}).join("");
+ updatePostSummary();
+ document.querySelectorAll("[data-post-check]").forEach(box=>
+  box.addEventListener("change",()=>{
+   box.checked?selectedPostIds.add(box.dataset.postCheck)
+             :selectedPostIds.delete(box.dataset.postCheck);
+   updatePostSummary();
+   clearTimeout(applyTimer);applyTimer=setTimeout(()=>applySelectedPosts(),250)}))}
+function applySelectedPosts(){
+ const selected=igPosts.filter(x=>selectedPostIds.has(x.id));
+ preserveOrder=true;
+ photos=selected.flatMap(post=>post.photos.map(p=>
+  ({...p,caption:post.caption,post_id:post.id,post_key:post.key})));
+ usedCount=photos.length;
+ renderThumbs();
+ if(!photos.length){deck=[];pages=[];render();
+  toast("게시물을 하나 이상 선택해 주세요");return}
+ buildDeck();buildPages(false);applyStyle();render()}
+$("#postSelectAll").addEventListener("click",()=>{
+ selectedPostIds=new Set(igPosts.map(x=>x.id));renderPostSelection();applySelectedPosts()});
+$("#postSelectNone").addEventListener("click",()=>{
+ selectedPostIds.clear();renderPostSelection();applySelectedPosts()});
 $("#igConnectBtn").addEventListener("click",()=>{
+ const btn=$("#igConnectBtn");
+ setLoading(btn,true,"Meta 로그인으로 이동 중…");
+ $("#igStatus").textContent="Meta 로그인 화면으로 이동해요. 이미 로그인돼 있으면 바로 자산 확인으로 넘어가요.";
  const hint=$("#instaId").value.trim().replace(/^@/,"");
  location.href="/api/instagram/auth"+(hint?"?username="+encodeURIComponent(hint):"")});
 $("#igAccountSel").addEventListener("change",async e=>{
@@ -609,44 +743,69 @@ $("#igAccountSel").addEventListener("change",async e=>{
   const d=await r.json().catch(()=>null);
   if(!r.ok||!d||!d.connected){toast((d&&d.message)||"계정을 바꾸지 못했어요");checkIgSession();return}
   serverUsedKeys=new Set(d.used_photo_keys||[]);setIgUi(d.username,d.accounts,d.ig_user_id);
+  igPosts=[];selectedPostIds.clear();renderPostSelection();
   toast("@"+d.username+" 계정으로 바꿨어요");
+  loadIgPosts(); // 계정 전환 후에도 다시 누를 필요 없이 자동 불러오기
  }catch(err){toast("계정을 바꾸지 못했어요")}});
 $("#igLogoutBtn").addEventListener("click",async()=>{
  try{await fetch("/api/instagram/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})}catch(e){}
- serverUsedKeys=new Set();setIgUi(null);
+ serverUsedKeys=new Set();igPosts=[];selectedPostIds.clear();preserveOrder=false;
+ renderPostSelection();setIgUi(null);
  $("#igStatus").textContent="연결을 해제했어요. 다시 연결하거나 ‘내 사진 올리기’로 진행해 주세요.";
  toast("인스타그램 연결을 해제했어요")});
-$("#igLoadBtn").addEventListener("click",async()=>{
- toast("연결된 계정 사진을 불러오는 중이에요");
+async function loadIgPosts(){
+ if(igLoading)return;igLoading=true;
+ const btn=$("#igLoadBtn");setLoading(btn,true,"게시물 불러오는 중…");
+ $("#igStatus").textContent="게시물과 캡션을 불러오는 중이에요…";
  try{
   const r=await fetch("/api/instagram/media");const d=await r.json().catch(()=>null);
-  if(!r.ok||!d||!d.photos){toast((d&&d.message)||"사진을 불러오지 못했어요");return}
+  if(!r.ok||!d||(!d.posts&&!d.photos)){
+   toast((d&&d.message)||"사진을 불러오지 못했어요");
+   $("#igStatus").textContent=(d&&d.message)||"사진을 불러오지 못했어요. 다시 시도해 주세요.";
+   return}
   serverUsedKeys=new Set(d.used_photo_keys||[]);setIgUi(d.username,d.accounts,d.ig_user_id);
-  photos=d.photos.map(p=>({src:p.src,caption:p.caption||"",key:p.key}));
-  if(!photos.length){toast("불러올 사진 게시물이 없어요");return}
-  usedCount=photos.length;renderThumbs();buildDeck();buildPages(false);applyStyle();render();
-  toast("본인 계정 사진 "+photos.length+"장으로 "+pages.length+"페이지 잡지를 만들었어요");
- }catch(e){toast("사진을 불러오지 못했어요")}});
+  igPosts=Array.isArray(d.posts)?d.posts:[];
+  if(!igPosts.length&&Array.isArray(d.photos)){ // 옛 API 응답 호환
+   const map=new Map();
+   d.photos.forEach(p=>{const id=p.post_id||p.key;
+    if(!map.has(id))map.set(id,{id,key:p.post_key||p.key,caption:p.caption||"",
+     permalink:p.permalink||null,timestamp:p.timestamp||null,
+     cover_src:p.src,photos:[]});
+    map.get(id).photos.push(p)});
+   igPosts=[...map.values()]}
+  if(!igPosts.length){toast("불러올 사진 게시물이 없어요");return}
+  selectedPostIds=new Set(igPosts.map(x=>x.id)); // 기본 전체 선택, 체크 해제로 좁히기
+  renderPostSelection();applySelectedPosts();
+  const photoCount=igPosts.reduce((n,x)=>n+x.photos.length,0);
+  toast("게시물 "+igPosts.length+"개·사진 "+photoCount+"장으로 "+pages.length+"페이지 잡지를 만들었어요");
+ }catch(e){toast("사진을 불러오지 못했어요")}
+ finally{igLoading=false;setLoading(btn,false)}}
+$("#igLoadBtn").addEventListener("click",loadIgPosts);
 async function checkIgSession(){
  const igParam=new URLSearchParams(location.search).get("ig");
- const msgs={connected:"인스타그램 본인 계정이 연결됐어요",
+ const msgs={connected:"인스타그램 본인 계정이 연결됐어요. 게시물을 불러올게요",
   not_configured:"인스타그램 연결이 아직 설정되지 않았어요. 내 사진 올리기로 진행해 주세요",
   state_error:"연결 확인에 실패했어요. 다시 시도해 주세요",
   cancelled:"연결을 취소했어요. 다시 연결하거나 ‘내 사진 올리기’로 진행해 주세요",
   token_error:"인스타그램 인증에 실패했어요. 프로페셔널 계정인지 확인해 주세요",
   permission_error:"사진 읽기 권한(instagram_basic)이 승인되지 않았어요. 다시 연결해 권한을 허용해 주세요",
   no_account:"공유된 인스타그램 계정이 없어요. 프로페셔널 계정을 Meta 비즈니스 포트폴리오에 넣고 다시 연결해 주세요",
-  account_mismatch:"입력한 아이디가 연결한 계정 목록에 없어요. 아이디를 확인하거나 비우고 다시 연결해 주세요",
+  account_mismatch:"입력한 아이디가 연결한 계정 목록에 없어요. 아이디를 비우고 다시 연결해 주세요",
   profile_error:"계정 정보를 읽지 못했어요. 다시 연결해 주세요",
   db_error:"연결 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요",
   error:"연결 중 오류가 생겼어요. 다시 시도해 주세요"};
  if(igParam&&msgs[igParam]){toast(msgs[igParam]);
+  if(igParam!=="connected")$("#igStatus").textContent=msgs[igParam];
   history.replaceState(null,"",location.pathname)}
  try{
   const r=await fetch("/api/instagram/media?session=1");
   const d=await r.json().catch(()=>null);
   if(!r.ok){if(d&&d.error==="reconnect_required")$("#igStatus").textContent=d.message;return}
-  if(d&&d.connected){serverUsedKeys=new Set(d.used_photo_keys||[]);setIgUi(d.username,d.accounts,d.ig_user_id)}
+  if(d&&d.connected){serverUsedKeys=new Set(d.used_photo_keys||[]);
+   setIgUi(d.username,d.accounts,d.ig_user_id);
+   // 연결돼 있으면 버튼을 또 누르게 하지 않고 바로 게시물을 불러온다.
+   // 단, 사용자가 이미 사진/샘플을 시작했으면 덮지 않는다.
+   if(!photos.length)loadIgPosts()}
  }catch(e){/* 서버 미설정: 업로드/샘플 흐름 그대로 */}}
 renderLibrary();render();loadGallery();checkIgSession();
 </script>
