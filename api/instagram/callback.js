@@ -63,19 +63,20 @@ module.exports = async function handler(req, res) {
     const tokenExpiresAt = Number.isFinite(expiresIn) && expiresIn > 0
       ? new Date(Date.now() + expiresIn * 1000).toISOString() : null;
 
-    // 2) 권한 확인. 목록 조회가 되면 instagram_basic 승인이 있어야 한다.
-    //    (옛 이름 instagram_business_basic만 승인된 경우도 일단 계정/프로필
-    //     확인까지 진행하고, 실제 조회 가능 여부로 최종 판단한다.)
-    const granted = await fetchGrantedPermissions(accessToken);
+    // 2) 권한 확인 + 3) 공유된 본인 계정 확인을 병렬로 (연결 지연 단축).
+    //    권한 목록 조회가 되면 instagram_basic 승인이 있어야 한다.
+    //    (옛 이름 instagram_business_basic만 승인된 경우도 일단 계정 확인까지
+    //     진행하고, 실제 조회 가능 여부로 최종 판단한다.)
+    const [granted, assigned] = await Promise.all([
+      fetchGrantedPermissions(accessToken),
+      fetchAssignedInstagramAccounts(accessToken),
+    ]);
     if (granted && granted.length &&
         !granted.includes('instagram_basic') &&
         !granted.includes('instagram_business_basic')) {
       console.error('Unified login missing instagram_basic permission');
       return redirect(res, '/?ig=permission_error');
     }
-
-    // 3) 공유된 본인 계정 확인
-    const assigned = await fetchAssignedInstagramAccounts(accessToken);
     if (!assigned.accounts) {
       console.error('assigned_instagram_accounts failed:', assigned.error);
       return redirect(res, '/?ig=profile_error');
@@ -94,12 +95,17 @@ module.exports = async function handler(req, res) {
       selected = assigned.accounts[0];
     }
 
-    // 4) 선택한 계정 프로필 확인 (아이디 확정)
-    const { profile, error: profileError } =
-      await fetchInstagramProfile(accessToken, selected.ig_user_id);
-    if (!profile) {
-      console.error('Instagram profile failed:', profileError);
-      return redirect(res, '/?ig=profile_error');
+    // 4) 아이디 확정. 공유 목록에 아이디가 이미 있으면 프로필 호출을 생략한다
+    //    (연결 단계에서 Graph 호출 1회 절약). 없을 때만 프로필을 읽는다.
+    let username = selected.username;
+    if (!username) {
+      const { profile, error: profileError } =
+        await fetchInstagramProfile(accessToken, selected.ig_user_id);
+      if (!profile) {
+        console.error('Instagram profile failed:', profileError);
+        return redirect(res, '/?ig=profile_error');
+      }
+      username = profile.username;
     }
 
     const encrypted = encryptToken(accessToken);
@@ -107,7 +113,7 @@ module.exports = async function handler(req, res) {
 
     const row = {
       ig_user_id: selected.ig_user_id,
-      username: String(profile.username).slice(0, 64),
+      username: String(username).slice(0, 64),
       // account_type 열은 인증 방식 표시로 쓴다: 'unified'면 통합 로그인 토큰.
       // 옛 Instagram Login 행은 graph.facebook.com에서 동작하지 않아 재연결 대상.
       account_type: 'unified',

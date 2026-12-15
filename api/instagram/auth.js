@@ -40,10 +40,10 @@ module.exports = async function handler(req, res) {
     '&config_id=' + encodeURIComponent(ig.configId) +
     '&redirect_uri=' + encodeURIComponent(ig.redirectUri) +
     '&response_type=code' +
-    // Login for Business 구성이 code를 돌려주게 하고, 이미 Facebook에 로그인돼
-    // 있어도 Instagram/Facebook 선택 화면을 보여준다.
+    // Login for Business 구성이 code를 돌려주게 한다. prompt=login을 넣지
+    // 않아 이미 로그인돼 있으면 선택 화면 없이 바로 자산 확인으로 간다
+    // (원클릭 연결: 단계·대기 축소).
     '&override_default_response_type=true' +
-    '&prompt=login' +
     '&state=' + encodeURIComponent(state);
   res.setHeader('Cache-Control', 'no-store');
   res.statusCode = 302;
