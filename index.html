@@ -86,8 +86,14 @@ input[type=file]{width:100%;font-size:13.5px}
 .stagewrap{min-width:0}
 .stage{display:flex;justify-content:center}
 .mag{width:min(640px,100%);background:var(--paper);box-shadow:0 18px 50px rgba(0,0,0,.5);border-radius:4px;overflow:hidden}
-.mag.all{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;background:transparent;box-shadow:none;overflow:visible}
-.mag.all .page{display:flex!important;background:var(--paper);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+/* 전체 보기: 개별 페이지와 같은 디자인 크기(--page-design-w/h)로 렌더링한 뒤
+   칸 너비에 맞춰 통째로 축소(scale)한다. 글자·여백 비율이 개별 보기와 똑같아진다. */
+.mag.all{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:14px;background:transparent;box-shadow:none;overflow:visible;align-items:start}
+.pagewrap{position:relative;overflow:hidden;background:var(--paper);box-shadow:0 10px 30px rgba(0,0,0,.45);border-radius:4px}
+.mag.all .page{display:flex!important;position:absolute;left:0;top:0;
+ width:var(--page-design-w,640px);height:var(--page-design-h,874.67px);
+ aspect-ratio:auto;min-height:0;background:var(--paper);box-shadow:none;
+ transform-origin:top left;transform:scale(var(--all-scale,.375))}
 .page{display:none;aspect-ratio:3/4.1;flex-direction:column;overflow:hidden;position:relative;background:var(--paper)}
 .page.on{display:flex}
 .band{background:var(--band);color:var(--band-ink);padding:14px 20px 16px;text-align:center;flex:none;display:flex;flex-direction:column;align-items:center;gap:12px}
@@ -96,9 +102,6 @@ html[data-style="c"] .band .mast{font-weight:600;letter-spacing:.16em}
 html[data-style="b"] .band .mast{letter-spacing:-.02em}
 /* 부제(The Personal Fashion Issue 등)는 제호(My.M) 아래에 충분한 간격을 두고 배치해 겹치지 않게 한다 */
 .band .sub{font-size:12px;line-height:1.5;letter-spacing:.24em;text-transform:uppercase;opacity:.85;margin:0}
-.mag.all .band{gap:8px;padding:10px 12px 12px}
-.mag.all .band .mast{font-size:40px}
-.mag.all .band .sub{font-size:10px;letter-spacing:.16em}
 .ph{flex:1;min-height:0;position:relative;overflow:hidden}
 .ph img{width:100%;height:100%;object-fit:cover;object-position:center top;cursor:zoom-in}
 .coverline{background:var(--band);color:var(--band-ink);padding:14px 20px 16px;flex:none;border-top:3px solid var(--accent)}
@@ -146,7 +149,8 @@ html[data-style="b"] .band .mast{letter-spacing:-.02em}
 /* 풀샷 보장: 메인 사진 1장은 언제나 지면 전체에 잘리지 않고(contain) 표시된다 */
 .collage .layer.main{box-shadow:none;border:0!important;border-radius:0!important;background:transparent}
 .collage .layer.main img{object-fit:contain;object-position:center top}
-/* 빈공간 채움: 분위기 맞춤 생성 이미지 타일 + 이모지/미니미 장식(하단에만, 얼굴 보호) */
+/* 빈공간 채움: 분위기 맞춤 생성 이미지 타일 + 이모지 장식 +
+   선택 사진 색감으로 만든 인물 미니미 소품(하단 빈 모서리에만, 얼굴 보호) */
 .collage{background-size:cover;background-position:center}
 .collage .layer.filler img{object-fit:cover;cursor:default}
 .collage .deco{position:absolute;z-index:8;width:46px;height:46px;border-radius:50%;
@@ -155,6 +159,13 @@ html[data-style="b"] .band .mast{letter-spacing:-.02em}
 .collage .deco.small{width:34px;height:34px;font-size:18px}
 html[data-style="b"] .collage .deco{border:3px solid #fff}
 html[data-style="c"] .collage .deco{background:rgba(250,246,238,.94);box-shadow:0 4px 12px rgba(90,70,40,.25)}
+/* 미니미 소품: 하단 모서리 고정이라 메인 사진 상단 얼굴 영역을 가리지 않는다 */
+.collage .minimi{position:absolute;z-index:9;bottom:2.5%;width:clamp(54px,15%,88px);
+ aspect-ratio:3/4;pointer-events:none;filter:drop-shadow(0 8px 14px rgba(0,0,0,.30))}
+.collage .minimi.left{left:2.5%}
+.collage .minimi.right{right:2.5%}
+.collage .minimi svg{display:block;width:100%;height:100%}
+html[data-style="c"] .collage .minimi{width:clamp(50px,13.5%,80px)}
 /* A 보그형: 비대칭 에디토리얼 — 메인은 좌측 크게, 보조는 우하단 계단식, 각진 모서리 */
 html[data-style="a"] .collage{background:#e9e0cf}
 html[data-style="a"] .collage .layer{border:6px solid #fff;border-radius:2px}
@@ -200,14 +211,15 @@ html[data-style="a"] .phead{border-left:6px solid var(--accent);margin-left:18px
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 20px;border-radius:999px;display:none;z-index:60;font-size:14px;max-width:92vw;text-align:center}
 .toast.on{display:block}
 @media(max-width:920px){.studio{grid-template-columns:1fr}.controls{position:static}.topbar .flow{display:none}}
-@media(max-width:640px){.split.lr,.split.rl{grid-template-columns:1fr;grid-template-rows:1.3fr 1fr}.page{aspect-ratio:auto;min-height:76svh}.mag.all .page{min-height:0;aspect-ratio:3/4.1}}
+@media(max-width:640px){.split.lr,.split.rl{grid-template-columns:1fr;grid-template-rows:1.3fr 1fr}.page{aspect-ratio:auto;min-height:76svh}.mag.all .page{min-height:0}}
 /* PDF 저장 = 발행: 인쇄 시 전체 페이지를 한 장씩 */
 @media print{
  @page{size:A4 portrait;margin:0}
  body{background:#fff}.topbar,.controls,.nav,.pagethumbs,.toolbar,.gallery,.toast,#lightbox{display:none!important}
  .studio{display:block;padding:0;max-width:none}
  .mag,.mag.all{width:100%;display:block;box-shadow:none;border-radius:0}
- .page{display:flex!important;width:210mm;height:296mm;aspect-ratio:auto;page-break-after:always;break-after:page}
+ .pagewrap{display:contents!important}
+ .page,.mag.all .page{display:flex!important;position:static;width:210mm;height:296mm;aspect-ratio:auto;transform:none;page-break-after:always;break-after:page}
  .page:last-child{page-break-after:auto}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
@@ -480,6 +492,161 @@ function generatedFillerSrc(mood,seed){
  if(fillerCache.size>40)fillerCache.clear();
  fillerCache.set(key,src);return src}
 
+/* 인물 미니미 소품: 선택된 메인 사진에서 머리·옷·포인트 색을 읽어
+   그 색감의 작은 캐릭터(SVG)를 그 자리에서 생성한다. 얼굴 인식·신원 판정은 하지 않고
+   색상만 쓰며, 사진 색을 읽을 수 없으면(CORS 등) 캡션 분위기 팔레트로 대체한다.
+   배치는 하단 빈 모서리뿐이라 메인 사진의 얼굴을 가리지 않는다. */
+function rgbHex(rgb){return "#"+rgb.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
+function hexRgb(hex){const n=parseInt(hex.slice(1),16);return [n>>16&255,n>>8&255,n&255]}
+function shadeRgb(rgb,f){return rgb.map(v=>f<=1?v*f:v+(255-v)*(f-1))}
+function moodMinimiPalette(mood){
+ const art=MOOD_ART[mood]||MOOD_ART.a;
+ const outfit=hexRgb(art.pal[1]),accent=hexRgb(art.pal[2]);
+ return {hair:"#3a2a24",outfit:rgbHex(outfit),accent:rgbHex(accent),
+  pants:rgbHex(shadeRgb(outfit,.52)),bg:rgbHex(shadeRgb(hexRgb(art.pal[0]),1.68)),
+  skin:"#ffd9c2",fromPhoto:false}}
+function dominantRgb(data,w,h,box,weight){
+ const buckets=new Map();
+ const x0=Math.floor(w*box[0]),x1=Math.max(x0+1,Math.floor(w*box[1]));
+ const y0=Math.floor(h*box[2]),y1=Math.max(y0+1,Math.floor(h*box[3]));
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+  const i=(y*w+x)*4,r=data[i],g=data[i+1],b=data[i+2];
+  const lum=(.2126*r+.7152*g+.0722*b)/255;
+  const sat=(Math.max(r,g,b)-Math.min(r,g,b))/255;
+  if(lum>.93&&sat<.08)continue; // 흰 배경은 대표색에서 제외
+  const key=((r>>5)<<6)|((g>>5)<<3)|(b>>5);
+  let bk=buckets.get(key);
+  if(!bk){bk={r:0,g:0,b:0,n:0,score:0};buckets.set(key,bk)}
+  bk.r+=r;bk.g+=g;bk.b+=b;bk.n++;bk.score+=weight(lum,sat,r,g,b)}
+ let best=null;
+ buckets.forEach(bk=>{if(!best||bk.score>best.score)best=bk});
+ return best?[best.r/best.n,best.g/best.n,best.b/best.n]:null}
+function analyzeMinimiPalette(img,mood){
+ const fallback=moodMinimiPalette(mood);
+ const c=document.createElement("canvas");c.width=48;c.height=64;
+ const x=c.getContext("2d");
+ // 지면 표시와 같은 상단 기준 3:4 크롭으로 색을 읽는다
+ let sw=img.width,sh=img.height,sx=0;
+ if(sw/sh>3/4){sw=Math.round(sh*3/4);sx=Math.round((img.width-sw)/2)}
+ else sh=Math.round(sw*4/3);
+ x.drawImage(img,sx,0,sw,sh,0,0,48,64);
+ const data=x.getImageData(0,0,48,64).data;
+ // 머리: 상단 중앙의 어둡고 선명한 색, 옷: 하단 중앙의 대표색, 포인트: 전체에서 가장 선명한 색
+ const hair=dominantRgb(data,48,64,[.32,.68,.02,.26],(lum,sat)=>(1.15-lum)*(.75+sat));
+ let outfit=dominantRgb(data,48,64,[.22,.78,.54,.96],(lum,sat)=>.55+sat*1.5+(lum<.3?.25:0));
+ // 하단 중앙이 대부분 흰색이면 흰 옷으로 본다
+ let white=0,total=0;
+ for(let yy=36;yy<62;yy++)for(let xx=12;xx<36;xx++){
+  const i=(yy*48+xx)*4,r=data[i],g=data[i+1],b=data[i+2];total++;
+  if(r>235&&g>230&&b>220&&(Math.max(r,g,b)-Math.min(r,g,b))<24)white++}
+ if(total&&white/total>.38)outfit=[247,242,234];
+ // 포인트 색은 머리·옷 색과 겹치지 않는 선명한 색으로 고른다
+ const farFrom=(rgb,target,dist)=>!target||
+  Math.hypot(rgb[0]-target[0],rgb[1]-target[1],rgb[2]-target[2])>dist;
+ const accent=dominantRgb(data,48,64,[.06,.94,.04,.96],
+  (lum,sat,r,g,b)=>farFrom([r,g,b],outfit,72)&&farFrom([r,g,b],hair,52)
+   ?sat*sat*4+(lum>.15&&lum<.85?.05:0):0);
+ const accentRgb=accent&&outfit&&
+  Math.hypot(accent[0]-outfit[0],accent[1]-outfit[1],accent[2]-outfit[2])>56
+  ?accent:hexRgb(fallback.accent);
+ return {hair:hair?rgbHex(hair):fallback.hair,
+  outfit:outfit?rgbHex(outfit):fallback.outfit,
+  accent:rgbHex(accentRgb),
+  pants:outfit?rgbHex(shadeRgb(outfit,.52)):fallback.pants,
+  bg:fallback.bg,skin:fallback.skin,fromPhoto:true}}
+const minimiCache=new Map(),minimiPending=new Set();
+function minimiKey(src){let h=5381;const step=Math.max(1,Math.floor(src.length/600));
+ for(let i=0;i<src.length;i+=step)h=((h*33)^src.charCodeAt(i))>>>0;
+ return src.length+":"+h.toString(36)}
+function queueMinimiPalette(src,mood){
+ const key=minimiKey(src);
+ if(minimiCache.has(key)||minimiPending.has(key))return;
+ minimiPending.add(key);
+ const img=new Image();img.crossOrigin="anonymous";
+ img.onload=()=>{minimiPending.delete(key);let pal=null;
+  try{pal=analyzeMinimiPalette(img,mood)}catch(e){pal=null}
+  minimiCache.set(key,pal);
+  if(pal)document.querySelectorAll('.minimi[data-minimi-key="'+key+'"]').forEach(el=>{
+   el.innerHTML=minimiSvg(pal,el.dataset.mood||mood,+el.dataset.seed||0)})};
+ img.onerror=()=>{minimiPending.delete(key);minimiCache.set(key,null)};
+ img.src=src}
+function minimiAccessory(mood,pal){
+ if(mood==="city"||mood==="a")return `<g><rect x="84" y="98" width="25" height="18" rx="4" fill="#22252b"/>
+  <rect x="92" y="93" width="9" height="6" rx="2" fill="#22252b"/>
+  <circle cx="96.5" cy="107" r="6" fill="#fff"/><circle cx="96.5" cy="107" r="3.6" fill="${pal.accent}"/></g>`;
+ if(mood==="cafe")return `<g><path d="M88 99h18l-2.5 17h-13z" fill="#fff"/>
+  <path d="M89.5 106h15l-1 7h-13z" fill="${pal.accent}"/>
+  <path d="M93 94c-2-3 2-4 0-7M101 94c-2-3 2-4 0-7" fill="none" stroke="#b9a48c" stroke-width="2.4" stroke-linecap="round"/></g>`;
+ if(mood==="spring")return `<g><path d="M94 116C93 106 93 100 94 92" fill="none" stroke="#5d8a4c" stroke-width="3" stroke-linecap="round"/>
+  ${[0,72,144,216,288].map(a=>`<circle cx="${94+7*Math.cos(a*Math.PI/180)}" cy="${86+7*Math.sin(a*Math.PI/180)}" r="6" fill="#ffb7cf"/>`).join("")}
+  <circle cx="94" cy="86" r="4.5" fill="#ffd166"/></g>`;
+ if(mood==="autumn")return `<g transform="rotate(28 96 102)"><path d="M96 84C108 94 106 110 96 120C86 110 84 94 96 84Z" fill="#c47b3a"/>
+  <path d="M96 88v28" stroke="#6f3f1d" stroke-width="2.4" stroke-linecap="round"/></g>`;
+ if(mood==="winter")return `<g stroke="#7fb2d9" stroke-width="3" stroke-linecap="round">
+  <path d="M96 86v28M84 93l24 14M108 93L84 107M96 86l-5 6M96 86l5 6M96 114l-5-6M96 114l5-6"/></g>`;
+ if(mood==="night"||mood==="sunset")return `<g><path d="M92 116l8-18" stroke="#8a6d3b" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M101 78l3.2 7.2 7.8.8-5.8 5.3 1.6 7.7-6.8-3.9-6.8 3.9 1.6-7.7-5.8-5.3 7.8-.8z" fill="#ffd166" stroke="#e0a83c" stroke-width="1.6"/></g>`;
+ if(mood==="sea")return `<g><path d="M84 104c6-8 18-8 24 0c-6 8-18 8-24 0Z" fill="#fff"/>
+  <path d="M88 104c4-4 12-4 16 0M92 99v10M100 99v10" fill="none" stroke="${pal.accent}" stroke-width="2.2" stroke-linecap="round"/></g>`;
+ return `<path d="M96 116c-11-8-15-13-15-19a8 8 0 0 1 15-3a8 8 0 0 1 15 3c0 6-4 11-15 19Z" fill="${pal.accent}"/>`}
+function minimiSvg(pal,mood,seed){
+ const rnd=rngOf((seed||0)+4242);
+ const hairStyle=Math.floor(rnd()*3); // 0 단발 1 똥머리 2 긴머리
+ const backHair=hairStyle===2
+  ?`<path d="M27 52C27 26 42 14 60 14C78 14 93 26 93 52L95 96C86 88 84 76 84 62L36 62C36 76 34 88 25 96Z" fill="${pal.hair}"/>`
+  :`<rect x="28" y="15" width="64" height="${hairStyle===1?52:64}" rx="30" fill="${pal.hair}"/>`;
+ const bun=hairStyle===1?`<circle cx="60" cy="15" r="13" fill="${pal.hair}"/>
+  <circle cx="50" cy="10" r="5" fill="${pal.accent}"/><circle cx="70" cy="10" r="5" fill="${pal.accent}"/>
+  <circle cx="60" cy="12" r="4" fill="#fff"/>`:"";
+ return `<svg viewBox="0 0 120 160" aria-hidden="true" focusable="false">
+ <path d="M60 5C88 3 108 23 107 53C106 81 113 107 95 132C79 154 42 155 26 135C10 115 14 87 13 56C12 27 33 7 60 5Z"
+  fill="${pal.bg}" fill-opacity=".94" stroke="#ffffff" stroke-width="5"/>
+ <ellipse cx="60" cy="147" rx="32" ry="6.5" fill="rgba(0,0,0,.20)"/>
+ ${backHair}${bun}
+ <path d="M40 84C30 92 25 101 24 110" fill="none" stroke="${pal.skin}" stroke-width="9" stroke-linecap="round"/>
+ <path d="M80 84C88 90 92 96 94 103" fill="none" stroke="${pal.skin}" stroke-width="9" stroke-linecap="round"/>
+ <rect x="46" y="120" width="10" height="22" rx="5" fill="${pal.skin}"/>
+ <rect x="64" y="120" width="10" height="22" rx="5" fill="${pal.skin}"/>
+ <ellipse cx="49" cy="144" rx="10" ry="5.5" fill="${pal.accent}"/>
+ <ellipse cx="71" cy="144" rx="10" ry="5.5" fill="${pal.accent}"/>
+ <path d="M42 76L78 76L89 122Q60 133 31 122Z" fill="${pal.outfit}"/>
+ <path d="M50 76L60 88L70 76L64 76L60 81L56 76Z" fill="#ffffff"/>
+ <rect x="39" y="101" width="42" height="7.5" rx="3.75" fill="${pal.accent}"/>
+ <circle cx="60" cy="95" r="2.6" fill="#ffffff" fill-opacity=".85"/>
+ <circle cx="39" cy="82" r="9" fill="${pal.outfit}"/><circle cx="81" cy="82" r="9" fill="${pal.outfit}"/>
+ <rect x="54" y="66" width="12" height="13" rx="5" fill="${pal.skin}"/>
+ <circle cx="60" cy="47" r="27" fill="${pal.skin}"/>
+ <path d="M33 47C34 26 46 18 60 18C75 18 87 27 87 47C79 35 70 39 60 35C49 39 41 35 33 47Z" fill="${pal.hair}"/>
+ <circle cx="41" cy="31" r="4.6" fill="${pal.accent}"/><circle cx="79" cy="31" r="4.6" fill="${pal.accent}"/>
+ <ellipse cx="50" cy="51" rx="3.1" ry="4.2" fill="#2b211d"/><ellipse cx="70" cy="51" rx="3.1" ry="4.2" fill="#2b211d"/>
+ <circle cx="51.2" cy="49.4" r="1.1" fill="#fff"/><circle cx="71.2" cy="49.4" r="1.1" fill="#fff"/>
+ <path d="M45 44q5-3 10 0M65 44q5-3 10 0" fill="none" stroke="${pal.hair}" stroke-width="2.2" stroke-linecap="round"/>
+ <path d="M54 60q6 5 12 0" fill="none" stroke="#b45a4a" stroke-width="2.6" stroke-linecap="round"/>
+ <ellipse cx="42" cy="59" rx="5.5" ry="3.4" fill="#ff9eb5" fill-opacity=".65"/>
+ <ellipse cx="78" cy="59" rx="5.5" ry="3.4" fill="#ff9eb5" fill-opacity=".65"/>
+ ${minimiAccessory(mood,pal)}
+ </svg>`}
+function minimiSide(pg,seed){
+ // 보조 사진·생성 타일이 덜 차지한 하단 모서리를 고른다(빈공간 소품)
+ let left=0,right=0;
+ (pg.layers||[]).forEach(L=>{if(L.main)return;
+  const yOverlap=Math.max(0,Math.min(100,L.y+L.h)-Math.max(68,L.y));
+  if(yOverlap<=0)return;
+  left+=Math.max(0,Math.min(26,L.x+L.w)-Math.max(0,L.x))*yOverlap;
+  right+=Math.max(0,Math.min(100,L.x+L.w)-Math.max(74,L.x))*yOverlap});
+ if(Math.abs(left-right)<40)return seed%2?"left":"right";
+ return left<right?"left":"right"}
+function minimiHtml(pg,mood,seed,side){
+ const p=pgPhoto(pg);
+ if(!p||!p.src)return "";
+ const key=minimiKey(p.src);
+ const cached=minimiCache.get(key);
+ const pal=cached||moodMinimiPalette(mood);
+ if(cached===undefined)queueMinimiPalette(p.src,mood);
+ const rot=Math.round(rngOf(seed+99)()*6-3);
+ return `<div class="minimi ${side}" data-minimi-key="${key}" data-mood="${esc(mood)}" data-seed="${seed}"
+  style="transform:rotate(${rot}deg)" role="img" aria-label="선택 사진 색감으로 만든 미니미 소품">${minimiSvg(pal,mood,seed)}</div>`}
+
 /* 레이어 배치 생성: 1~4장, 크기 랜덤, 살짝 겹침. 보조 사진은 하단 모서리에만(얼굴 보호). */
 function makeLayers(group){
  const groupCount=group?group.photos.length:1;
@@ -533,16 +700,21 @@ function collageHtml(pg){
   const p=layerPhoto(pg,L);
   return `<div class="layer${L.main?" main":""}" style="left:${L.x}%;top:${L.y}%;width:${L.w}%;height:${L.h}%;transform:rotate(${L.r}deg);z-index:${i+1}"><img src="${esc(p.src)}" alt=""></div>`;
  }).join("");
- // 이모지/미니미 장식: 하단 빈 모서리에만(얼굴 영역 침범 금지)
+ // 인물 미니미 소품: 선택 사진 색감으로 만들어 하단 빈 모서리에만 배치(얼굴 영역 침범 금지)
+ const side=minimiSide(pg,seed);
+ const minimi=minimiHtml(pg,mood,seed,side);
+ // 이모지 장식: 미니미 반대쪽 하단 모서리에만(얼굴 영역 침범 금지)
  const art=MOOD_ART[mood]||MOOD_ART.a,rnd=rngOf(seed+77);
- const decoCount=1+Math.floor(rnd()*2);
- const decoSpots=[{x:4,y:84},{x:88,y:82},{x:44,y:88}];
+ const decoCount=minimi?1:1+Math.floor(rnd()*2);
+ const decoSpots=minimi
+  ?(side==="left"?[{x:88,y:82},{x:44,y:88}]:[{x:4,y:84},{x:44,y:88}])
+  :[{x:4,y:84},{x:88,y:82},{x:44,y:88}];
  const decos=Array.from({length:decoCount},(_,i)=>{
   const sp=decoSpots[Math.floor(rnd()*decoSpots.length)];
   const e=art.emoji[Math.floor(rnd()*art.emoji.length)];
   return `<span class="deco${i?" small":""}" style="left:${sp.x}%;top:${sp.y}%;transform:rotate(${Math.round(rnd()*16-8)}deg)">${e}</span>`}).join("");
  // 배경 전체도 같은 분위기 생성 이미지로 채워 풀샷(contain) 주변 빈공간이 비지 않게 한다
- return `<div class="collage" style="background-image:url(${generatedFillerSrc(mood,seed+999)})">${items}${decos}</div>`;
+ return `<div class="collage" style="background-image:url(${generatedFillerSrc(mood,seed+999)})">${items}${decos}${minimi}</div>`;
 }
 function foot(i,label){return `<div class="pfoot"><span>My.M · @${esc(displayId())}</span><span>${label}</span><span>${String(i+1).padStart(2,"0")} / ${pages.length}</span></div>`}
 function coverPage(pg,i){const p=pgPhoto(pg),c=pgCaption(pg),vol=nextVol();
@@ -608,6 +780,23 @@ function initQr(){const el=$("#instaQr");if(!el)return;
  if(window.QRCode){el.textContent="";new QRCode(el,{text:"https://www.instagram.com/"+displayId()+"/",width:90,height:90,correctLevel:QRCode.CorrectLevel.M})}}
 function updatePublishState(){const ok=!!instaId()&&$("#ownCheck").checked&&photos.length>0;
  $("#pdfBtn").disabled=!ok;$("#pdfBtn2").disabled=!ok}
+/* 전체 보기 축소 비율: 개별 페이지와 같은 디자인 크기로 그린 뒤 칸 너비만큼 줄인다.
+   디자인 너비는 개별 보기의 실제 너비(min(640px, 무대 너비)), 높이는 그 비율(3:4.1),
+   모바일에서는 개별 페이지의 최소 높이(76svh)까지 반영해 모양을 똑같이 맞춘다. */
+function fitAllPages(){
+ const mag=$("#mag"),stage=$(".stagewrap");
+ if(!mag||!showAll)return;
+ const dw=Math.min(640,(stage&&stage.clientWidth)||640);
+ let dh=dw*4.1/3;
+ if(window.matchMedia("(max-width:640px)").matches)
+  dh=Math.max(dh,window.innerHeight*.76);
+ mag.style.setProperty("--page-design-w",dw+"px");
+ mag.style.setProperty("--page-design-h",dh+"px");
+ mag.querySelectorAll(".pagewrap").forEach(wrap=>{
+  wrap.style.aspectRatio=dw+" / "+dh;
+  const scale=wrap.clientWidth?wrap.clientWidth/dw:1;
+  wrap.style.setProperty("--all-scale",String(scale))})}
+window.addEventListener("resize",()=>{if(showAll)fitAllPages()});
 function render(){updatePublishState();
  $("#countLabel").textContent="사진 "+deck.length+"장 사용 · 총 "+pages.length+"페이지";
  $("#comboLabel").textContent="조합 "+combo+"번 · 총 "+pages.length+"페이지";
@@ -615,7 +804,10 @@ function render(){updatePublishState();
   <div class="pbody" style="text-align:center;padding-top:60px">왼쪽 ‘내 사진 올리기’ 탭에서 사진을 올리거나<br>샘플 사진으로 만들기를 눌러 주세요.</div></div>`;
   $("#dots").innerHTML="";$("#pageNo").textContent="";$("#pageThumbs").innerHTML="";return}
  $("#mag").className="mag"+(showAll?" all":"");
- $("#mag").innerHTML=pages.map((pg,i)=>`<section class="page${i===curPage?" on":""}" data-page="${i}">${BUILDERS[pg.kind](pg,i)}</section>`).join("");
+ $("#mag").innerHTML=pages.map((pg,i)=>{
+  const section=`<section class="page${i===curPage?" on":""}" data-page="${i}">${BUILDERS[pg.kind](pg,i)}</section>`;
+  return showAll?`<div class="pagewrap">${section}</div>`:section}).join("");
+ if(showAll)fitAllPages();
  $("#dots").innerHTML=pages.map((_,i)=>`<i class="${i===curPage?"on":""}"></i>`).join("");
  $("#pageNo").textContent=(curPage+1)+" / "+pages.length+(pinned.has(curPage)?" · 고정됨":"");
  $("#pageThumbs").innerHTML=pages.map((pg,i)=>`<button data-go="${i}" class="${i===curPage?"on":""}"><span>${String(i+1).padStart(2,"0")}</span>${esc(pg.label)}</button>`).join("");
